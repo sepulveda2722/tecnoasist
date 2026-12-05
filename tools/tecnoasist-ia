@@ -1,36 +1,56 @@
 #!/usr/bin/env python3
-"""tecnoasist-ia: ejecuta comandos en el equipo de un cliente a traves de la
-terminal remota abierta en TecnoAsist (puente local del asistente IA).
+"""tecnoasist-ia: asistente IA del tecnico sobre la terminal remota de TecnoAsist.
 
-Uso:
+Requisito: TecnoAsist abierto con la TERMINAL REMOTA del cliente iniciada.
+Todo lo ejecutado se ve en esa terminal y queda en el registro de auditoria.
+
+Consola (etapa 1):
   tecnoasist-ia sesiones
   tecnoasist-ia ejecutar [--equipo ID] [--timeout SEG] "comando"
-  echo "script de varias lineas" | tecnoasist-ia ejecutar [--equipo ID] -
+  echo "script de varias lineas" | tecnoasist-ia ejecutar -
 
-Requisitos: TecnoAsist abierto con la TERMINAL REMOTA del cliente iniciada.
-Todo lo ejecutado se ve en esa terminal y queda en el registro de auditoria.
+Pantalla (etapa 2, equipos Windows):
+  tecnoasist-ia captura [--ancho 1600] [--salida archivo.jpg]
+      -> guarda una captura de la pantalla del cliente e imprime la ruta.
+
+Mouse y teclado (etapa 3, equipos Windows). Las coordenadas X Y son las de la
+ULTIMA captura (se convierten solas a la resolucion real); use --real para
+coordenadas reales de la pantalla del cliente.
+  tecnoasist-ia clic X Y [--derecho] [--doble] [--real]
+  tecnoasist-ia mover X Y [--real]
+  tecnoasist-ia rueda N              (positivo = arriba, negativo = abajo)
+  tecnoasist-ia escribir "texto literal"
+  tecnoasist-ia tecla "{ENTER}"      (sintaxis SendKeys: ^c, %{F4}, {TAB}, ...)
 """
 import argparse
+import base64
 import json
 import os
 import platform
+import re
 import sys
+import time
 import urllib.error
 import urllib.request
 
 
-def info_file():
+def base_dir():
     if platform.system() == "Windows":
-        return os.path.join(os.environ.get("APPDATA", "."), "TecnoAsist", "ia", "puente.json")
+        return os.path.join(os.environ.get("APPDATA", "."), "TecnoAsist", "ia")
     home = os.path.expanduser("~")
     if platform.system() == "Darwin":
-        return os.path.join(home, "Library", "Application Support", "TecnoAsist", "ia", "puente.json")
-    return os.path.join(home, ".local", "share", "tecnoasist", "ia", "puente.json")
+        return os.path.join(home, "Library", "Application Support", "TecnoAsist", "ia")
+    return os.path.join(home, ".local", "share", "tecnoasist", "ia")
+
+
+INFO = os.path.join(base_dir(), "puente.json")
+LAST_CAPTURE = os.path.join(base_dir(), "ultima-captura.json")
+EQUIPO = None
 
 
 def call(method, path, body=None, timeout=60):
     try:
-        with open(info_file(), encoding="utf-8") as f:
+        with open(INFO, encoding="utf-8") as f:
             info = json.load(f)
     except FileNotFoundError:
         sys.exit("No hay puente activo: abra la terminal remota del cliente en TecnoAsist.")
@@ -47,32 +67,192 @@ def call(method, path, body=None, timeout=60):
         sys.exit("El puente no responde: la terminal remota pudo cerrarse.")
 
 
-def main():
-    ap = argparse.ArgumentParser(prog="tecnoasist-ia")
-    sub = ap.add_subparsers(dest="accion", required=True)
-    sub.add_parser("sesiones", help="lista las terminales remotas abiertas")
-    ex = sub.add_parser("ejecutar", help="ejecuta un comando en el equipo del cliente")
-    ex.add_argument("--equipo", help="ID del equipo (si hay varias terminales abiertas)")
-    ex.add_argument("--timeout", type=int, default=120, help="segundos maximos (por defecto 120)")
-    ex.add_argument("cmd", help='comando, o "-" para leerlo de la entrada estandar')
-    a = ap.parse_args()
-
-    if a.accion == "sesiones":
-        print(json.dumps(call("GET", "/sesiones"), ensure_ascii=False, indent=2))
-        return
-    cmd = sys.stdin.read() if a.cmd == "-" else a.cmd
-    body = {"cmd": cmd, "timeout": a.timeout}
-    if a.equipo:
-        body["peer"] = a.equipo.replace(" ", "")
-    r = call("POST", "/ejecutar", body, timeout=a.timeout + 15)
-    if "error" in r:
+def run(cmd, timeout=120, quiet_error=False):
+    body = {"cmd": cmd, "timeout": timeout}
+    if EQUIPO:
+        body["peer"] = EQUIPO
+    r = call("POST", "/ejecutar", body, timeout=timeout + 15)
+    if "error" in r and not quiet_error:
         print(f"[error] {r['error']}", file=sys.stderr)
         if r.get("salida"):
-            print(r["salida"])
+            print(r["salida"], file=sys.stderr)
         sys.exit(2)
+    return r
+
+
+# ---------------------------------------------------------------- PowerShell
+
+PS_TYPES = r"""
+if (-not ('TA.U' -as [type])) {
+  Add-Type -Namespace TA -Name U -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, int d, System.UIntPtr e);
+'@
+}
+[void][TA.U]::SetProcessDPIAware()
+"""
+
+PS_CAPTURE = PS_TYPES + r"""
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+$b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+$bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+$g = [System.Drawing.Graphics]::FromImage($bmp)
+$g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size)
+$w = [Math]::Min(__ANCHO__, $b.Width); $h = [int]($b.Height * $w / $b.Width)
+$s = New-Object System.Drawing.Bitmap $bmp, $w, $h
+$enc = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' }
+$p = New-Object System.Drawing.Imaging.EncoderParameters 1
+$p.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter([System.Drawing.Imaging.Encoder]::Quality, [long]60)
+$ms = New-Object System.IO.MemoryStream
+$s.Save($ms, $enc, $p)
+$g.Dispose(); $bmp.Dispose(); $s.Dispose()
+"TAIMG $($b.Left) $($b.Top) $($b.Width) $($b.Height) $w $h"
+$t = [Convert]::ToBase64String($ms.ToArray())
+for ($i = 0; $i -lt $t.Length; $i += 1000) { $t.Substring($i, [Math]::Min(1000, $t.Length - $i)) }
+"TAIMGEND"
+"""
+
+MOUSE_FLAGS = {"left": (0x0002, 0x0004), "right": (0x0008, 0x0010)}
+
+
+def ps_quote(s):
+    return "'" + s.replace("'", "''") + "'"
+
+
+def sendkeys_literal(text):
+    # Escapa los caracteres especiales de SendKeys para escribir texto literal.
+    out = []
+    for ch in text:
+        if ch in "+^%~(){}[]":
+            out.append("{" + ch + "}")
+        elif ch == "\n":
+            out.append("{ENTER}")
+        elif ch == "\t":
+            out.append("{TAB}")
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
+def to_real(x, y, real):
+    if real:
+        return int(x), int(y)
+    try:
+        with open(LAST_CAPTURE, encoding="utf-8") as f:
+            c = json.load(f)
+    except FileNotFoundError:
+        sys.exit("No hay captura previa: use 'tecnoasist-ia captura' o pase --real.")
+    rx = c["left"] + round(float(x) * c["real_w"] / c["w"])
+    ry = c["top"] + round(float(y) * c["real_h"] / c["h"])
+    return rx, ry
+
+
+# ------------------------------------------------------------------ acciones
+
+def cmd_captura(a):
+    r = run(PS_CAPTURE.replace("__ANCHO__", str(int(a.ancho))), timeout=a.timeout)
+    out = r.get("salida", "")
+    m = re.search(r"TAIMG (-?\d+) (-?\d+) (\d+) (\d+) (\d+) (\d+)", out)
+    end = out.find("TAIMGEND")
+    if not m or end < 0:
+        sys.exit("[error] no se pudo leer la captura (la terminal debe correr en la sesion del usuario).\n"
+                 + out[:500])
+    b64 = re.sub(r"[^A-Za-z0-9+/=]", "", out[m.end():end])
+    data = base64.b64decode(b64 + "=" * (-len(b64) % 4))
+    left, top, rw, rh, w, h = map(int, m.groups())
+    path = a.salida or os.path.join(base_dir(), "capturas", time.strftime("captura-%Y%m%d-%H%M%S.jpg"))
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(data)
+    with open(LAST_CAPTURE, "w", encoding="utf-8") as f:
+        json.dump({"left": left, "top": top, "real_w": rw, "real_h": rh, "w": w, "h": h, "archivo": path}, f)
+    print(path)
+    print(f"(imagen {w}x{h}; pantalla real {rw}x{rh})")
+
+
+def cmd_clic(a):
+    x, y = to_real(a.x, a.y, a.real)
+    down, up = MOUSE_FLAGS["right" if a.derecho else "left"]
+    times = 2 if a.doble else 1
+    clicks = "; ".join([f"[TA.U]::mouse_event({down},0,0,0,[UIntPtr]::Zero); [TA.U]::mouse_event({up},0,0,0,[UIntPtr]::Zero)"] * times)
+    run(PS_TYPES + f"[void][TA.U]::SetCursorPos({x},{y}); Start-Sleep -Milliseconds 80; {clicks}; 'ok'")
+    print(f"clic {'derecho ' if a.derecho else ''}{'doble ' if a.doble else ''}en ({x},{y})")
+
+
+def cmd_mover(a):
+    x, y = to_real(a.x, a.y, a.real)
+    run(PS_TYPES + f"[void][TA.U]::SetCursorPos({x},{y}); 'ok'")
+    print(f"mouse en ({x},{y})")
+
+
+def cmd_rueda(a):
+    run(PS_TYPES + f"[TA.U]::mouse_event(0x0800,0,0,{int(a.n) * 120},[UIntPtr]::Zero); 'ok'")
+    print(f"rueda {a.n}")
+
+
+def cmd_escribir(a):
+    keys = sendkeys_literal(a.texto)
+    run("Add-Type -AssemblyName System.Windows.Forms; "
+        f"[System.Windows.Forms.SendKeys]::SendWait({ps_quote(keys)}); 'ok'")
+    print(f"escrito: {len(a.texto)} caracteres")
+
+
+def cmd_tecla(a):
+    run("Add-Type -AssemblyName System.Windows.Forms; "
+        f"[System.Windows.Forms.SendKeys]::SendWait({ps_quote(a.teclas)}); 'ok'")
+    print(f"tecla: {a.teclas}")
+
+
+def cmd_ejecutar(a):
+    cmd = sys.stdin.read() if a.cmd == "-" else a.cmd
+    r = run(cmd, timeout=a.timeout)
     print(r.get("salida", ""))
     if r.get("ok") is False:
         sys.exit(1)
+
+
+def main():
+    global EQUIPO
+    ap = argparse.ArgumentParser(prog="tecnoasist-ia", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--equipo", help="ID del equipo (si hay varias terminales abiertas)")
+    sub = ap.add_subparsers(dest="accion", required=True)
+
+    sub.add_parser("sesiones", help="lista las terminales remotas abiertas")
+
+    p = sub.add_parser("ejecutar", help="ejecuta un comando en el equipo del cliente")
+    p.add_argument("--timeout", type=int, default=120)
+    p.add_argument("cmd", help='comando, o "-" para leerlo de la entrada estandar')
+
+    p = sub.add_parser("captura", help="captura la pantalla del cliente (Windows)")
+    p.add_argument("--ancho", type=int, default=1600)
+    p.add_argument("--salida")
+    p.add_argument("--timeout", type=int, default=90)
+
+    for name in ("clic", "mover"):
+        p = sub.add_parser(name)
+        p.add_argument("x", type=float)
+        p.add_argument("y", type=float)
+        p.add_argument("--real", action="store_true", help="coordenadas reales de la pantalla")
+        if name == "clic":
+            p.add_argument("--derecho", action="store_true")
+            p.add_argument("--doble", action="store_true")
+
+    p = sub.add_parser("rueda")
+    p.add_argument("n", type=int)
+    p = sub.add_parser("escribir")
+    p.add_argument("texto")
+    p = sub.add_parser("tecla")
+    p.add_argument("teclas")
+
+    a = ap.parse_args()
+    EQUIPO = a.equipo.replace(" ", "") if a.equipo else None
+    if a.accion == "sesiones":
+        print(json.dumps(call("GET", "/sesiones"), ensure_ascii=False, indent=2))
+        return
+    {"ejecutar": cmd_ejecutar, "captura": cmd_captura, "clic": cmd_clic, "mover": cmd_mover,
+     "rueda": cmd_rueda, "escribir": cmd_escribir, "tecla": cmd_tecla}[a.accion](a)
 
 
 if __name__ == "__main__":
