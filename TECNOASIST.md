@@ -1,0 +1,37 @@
+# TecnoAsist — fork de RustDesk
+
+Cliente de soporte remoto de TecnoPC-CS, basado en [RustDesk](https://github.com/rustdesk/rustdesk)
+(licencia AGPL-3.0). Este repositorio y su submódulo son públicos por esa licencia.
+
+## Repositorios
+| Repo | Rol |
+|---|---|
+| `sepulveda2722/tecnoasist` | Fork de `rustdesk/rustdesk`. Rama de trabajo: `mi-marca` |
+| `sepulveda2722/tecnoasist-hbb_common` | Fork de `rustdesk/hbb_common` (submódulo `libs/hbb_common`). Rama: `tecnoasist-<version>` |
+
+## Cambios respecto a upstream (mantenerlos MÍNIMOS y agrupados)
+| Dónde | Qué | Fase |
+|---|---|---|
+| `libs/hbb_common/src/config.rs` | `RENDEZVOUS_SERVERS` -> `asist.tecnopccs.com`; `RS_PUB_KEY` -> clave del servidor | 3 |
+| `.gitmodules` | URL del submódulo apunta al fork `tecnoasist-hbb_common` | 3 |
+| _(pendiente)_ | Nombre, iconos, textos, instalador, workflows recortados | 4-5 |
+
+La clave PRIVADA del servidor (`id_ed25519`) nunca va en el repositorio.
+
+## Actualizar a una versión nueva de RustDesk (ej. 1.5.4)
+```bash
+git fetch upstream --tags
+git checkout -b mi-marca-1.5.4 1.5.4          # tag limpio de upstream
+git cherry-pick <commits de marca de mi-marca>  # o: git rebase --onto 1.5.4 1.5.3 mi-marca
+git submodule update --init                    # trae el hbb_common que fija 1.5.4
+cd libs/hbb_common
+git checkout -b tecnoasist-1.5.4               # parte del commit que fija 1.5.4
+git cherry-pick <commit de tecnoasist-1.5.3>   # reaplica servidor/clave
+git push tecnoasist tecnoasist-1.5.4
+cd ../.. && git add libs/hbb_common && git commit -m "actualizar a 1.5.4"
+```
+Después de actualizar, VERIFICAR siempre que `RENDEZVOUS_SERVERS` y `RS_PUB_KEY` siguen siendo los
+nuestros antes de publicar un instalador (si no, el cliente apuntaría a los servidores de RustDesk).
+
+## Versionado
+Etiquetas propias `<version-rustdesk>-tecnoasist.<n>` (ej. `1.5.3-tecnoasist.1`).
