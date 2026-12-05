@@ -1,3 +1,4 @@
+import 'package:flutter_hbb/tecnoasist/ai_bridge.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:desktop_multi_window/desktop_multi_window.dart';
@@ -43,7 +44,17 @@ TerminalClipboardWritePermission terminalClipboardWritePermission(
   return TerminalClipboardWritePermission.denied;
 }
 
-class TerminalModel with ChangeNotifier {
+class TerminalModel with ChangeNotifier implements AiTerminal {
+  // TecnoAsist: puente para el asistente IA
+  @override
+  String get aiPeerId => id;
+  @override
+  int get aiTerminalId => terminalId;
+  @override
+  bool get aiPeerIsWindows => parent.ffiModel.isPeerWindows;
+  @override
+  Future<void> aiSendInput(String data) => _sendInputPayload(data);
+
   final String id; // peer id
   final FFI parent;
   final int terminalId;
@@ -424,6 +435,7 @@ class TerminalModel with ChangeNotifier {
 
     if (success) {
       _terminalOpened = true;
+      TecnoAsistAiBridge.instance.register(this);
 
       // On reconnect, the server may replay recent output. That replay can include
       // terminal queries like DSR/DA; xterm answers them through onOutput as
@@ -510,6 +522,7 @@ class TerminalModel with ChangeNotifier {
           return;
         }
 
+        TecnoAsistAiBridge.instance.onOutput(this, text);
         _writeToTerminal(text, suppressTerminalOutput: suppressTerminalOutput);
       } catch (e) {
         debugPrint('[TerminalModel] Failed to process terminal data: $e');
@@ -612,6 +625,7 @@ class TerminalModel with ChangeNotifier {
     final int exitCode = getExitCodeFromEvt(evt);
     _writeToTerminal('\r\nTerminal closed with exit code: $exitCode\r\n');
     _terminalOpened = false;
+    TecnoAsistAiBridge.instance.unregister(this);
     notifyListeners();
     // Auto-close the tab/page
     onClosed?.call();
@@ -626,6 +640,7 @@ class TerminalModel with ChangeNotifier {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    TecnoAsistAiBridge.instance.unregister(this);
     terminal.onOutput = null;
     terminal.onResize = null;
     isCtrlLocked = null;
