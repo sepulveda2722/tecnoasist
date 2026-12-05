@@ -14,7 +14,8 @@ Cliente de soporte remoto de TecnoPC-CS, basado en [RustDesk](https://github.com
 |---|---|---|
 | `libs/hbb_common/src/config.rs` | `RENDEZVOUS_SERVERS` -> `asist.tecnopccs.com`; `RS_PUB_KEY` -> clave del servidor | 3 |
 | `.gitmodules` | URL del submódulo apunta al fork `tecnoasist-hbb_common` | 3 |
-| _(pendiente)_ | Nombre, iconos, textos, instalador, workflows recortados | 4-5 |
+| `.github/workflows/tecnoasist-windows.yml` | Workflow PROPIO solo Windows x64 (no se toca `flutter-build.yml`). Incluye guardia que aborta si servidor/clave no son los de TecnoAsist | 3/5 |
+| _(pendiente)_ | Nombre, iconos, textos, instalador | 4 |
 
 La clave PRIVADA del servidor (`id_ed25519`) nunca va en el repositorio.
 
@@ -35,3 +36,9 @@ nuestros antes de publicar un instalador (si no, el cliente apuntaría a los ser
 
 ## Versionado
 Etiquetas propias `<version-rustdesk>-tecnoasist.<n>` (ej. `1.5.3-tecnoasist.1`).
+
+## Compilar
+- Prueba (solo artefactos, sin Release): `git tag 1.5.3-tecnoasist.0-test && git push origin 1.5.3-tecnoasist.0-test`
+- Version publica (Release en GitHub, prerelease): `git tag 1.5.3-tecnoasist.1 && git push origin 1.5.3-tecnoasist.1`
+- Los instaladores salen SIN FIRMAR (SmartScreen/antivirus avisaran) hasta contar con certificado de firma de codigo.
+- Push de workflows desde git: `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push ...`
