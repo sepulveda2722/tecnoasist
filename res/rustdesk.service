@@ -1,5 +1,5 @@
 [Unit]
-Description=RustDesk
+Description=TecnoAsist (servicio de soporte remoto)
 Requires=network.target
 After=systemd-user-sessions.service
 
