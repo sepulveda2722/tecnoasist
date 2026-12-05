@@ -2,7 +2,7 @@
 //!
 //! Primer arranque de cada equipo: genera una contrasena fija y unica por equipo
 //! y deja el modo de acceso del tecnico configurado. La contrasena no rota.
-use hbb_common::config::Config;
+use hbb_common::{config::Config, log};
 use hbb_common::rand::{rngs::OsRng, Rng};
 
 /// Opcion donde se guarda la contrasena en claro para mostrarla / enviarla al tecnico
