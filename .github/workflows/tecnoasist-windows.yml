@@ -208,10 +208,17 @@ jobs:
         with:
           msbuild-architecture: x86
 
-      - name: Build msi
+      - name: Build msi (con marca TecnoAsist)
         run: |
+          # El MSI exige "<app-name>.exe" en la carpeta de distribucion
+          Copy-Item -Recurse ./rustdesk ./tecnoasist-dist
+          Rename-Item ./tecnoasist-dist/rustdesk.exe TecnoAsist.exe
           pushd ./res/msi
-          python preprocess.py --arp -d ../../rustdesk
+          New-Item -ItemType Directory -Force -Path ./Package/Resources | Out-Null
+          Copy-Item ../tecnoasist/msi/*.bmp ./Package/Resources/ -Force
+          $ver = "${{ env.APP_VERSION }}" -replace '-tecnoasist.*$',''
+          $arp = '{"Comments":{"msi":"ARPCOMMENTS","v":"TecnoAsist - Soporte remoto de TecnoPC-CS"},"Contact":{"msi":"ARPCONTACT","v":"mailto:contacto@tecnopccs.com"},"HelpLink":{"msi":"ARPHELPLINK","v":"https://tecnopccs.com"},"ReadMe":{"msi":"ARPREADME","v":"https://tecnopccs.com"}}'
+          python preprocess.py --app-name TecnoAsist -m "TecnoPC-CS" -v $ver --custom-arp $arp -d ../../tecnoasist-dist
           nuget restore msi.sln
           msbuild msi.sln -p:Configuration=Release -p:Platform=x64 /p:TargetVersion=Windows10
           $msi = Get-ChildItem ./Package/bin/*/Release/en-us/Package.msi | Select-Object -First 1
@@ -240,3 +247,44 @@ jobs:
             ./SignOutput/tecnoasist-*.exe
             ./SignOutput/tecnoasist-*.msi
             ./SignOutput/SHA256SUMS.txt
+
+  # Publica en el servidor propio (descargas.tecnopccs.com). La llave solo puede
+  # SUBIR archivos a esa carpeta (rrsync -wo), sin consola ni lectura.
+  publicar:
+    name: Publicar en descargas.tecnopccs.com
+    needs: build-windows
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: tecnoasist-windows-x64-instaladores
+          path: SignOutput
+      - name: Subir por rsync
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          V: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          SSHC="ssh -p $DEPLOY_PORT -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes"
+          DEST="$DEPLOY_USER@$DEPLOY_HOST"
+          # Las etiquetas -test van a pruebas/ y no mueven el enlace "ultima"
+          if [[ "$V" == *-test* ]]; then SUB=pruebas; else SUB=versiones; fi
+          cd SignOutput
+          rsync -e "$SSHC" --chmod=F644,D755 tecnoasist-*.exe tecnoasist-*.msi SHA256SUMS.txt "$DEST:$SUB/$V/"
+          if [ "$SUB" = versiones ]; then
+            cp tecnoasist-$V-x86_64.exe TecnoAsist-ultima.exe
+            cp tecnoasist-$V-x86_64.msi TecnoAsist-ultima.msi
+            rsync -e "$SSHC" --chmod=F644,D755 TecnoAsist-ultima.exe TecnoAsist-ultima.msi "$DEST:./"
+          fi
+          rm -f ~/.ssh/deploy_key
+          echo "Publicado en $SUB/$V"
