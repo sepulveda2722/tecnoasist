@@ -65,6 +65,8 @@ jobs:
             || { echo "::error::RENDEZVOUS_SERVERS no es asist.tecnopccs.com"; exit 1; }
           grep -q '59ric0UP9nuobT+aE6LNQl3ApL30VOLoaPcOXe73lLw=' libs/hbb_common/src/config.rs \
             || { echo "::error::RS_PUB_KEY no es la clave de TecnoAsist"; exit 1; }
+          grep -q 'APP_NAME: RwLock<String> = RwLock::new("TecnoAsist"' libs/hbb_common/src/config.rs \
+            || { echo "::error::APP_NAME no es TecnoAsist (el cliente consultaria actualizaciones de RustDesk)"; exit 1; }
           if grep -q 'rs-ny.rustdesk.com' libs/hbb_common/src/config.rs; then
             echo "::error::Aun hay referencias a rs-ny.rustdesk.com"; exit 1
           fi
