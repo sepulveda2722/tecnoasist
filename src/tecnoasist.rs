@@ -34,6 +34,7 @@ pub fn first_run_setup() {
     Config::set_option(OPT_DEVICE_PASSWORD.to_owned(), pw);
     // Acceso del tecnico con la contrasena fija, sin aprobacion manual del cliente.
     Config::set_option("verification-method".to_owned(), "use-permanent-password".to_owned());
+    Config::set_option("lang".to_owned(), "es".to_owned());
     Config::set_option("approve-mode".to_owned(), "password".to_owned());
     log::info!("TecnoAsist: contrasena fija del equipo generada");
 }

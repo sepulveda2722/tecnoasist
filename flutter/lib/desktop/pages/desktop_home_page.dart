@@ -92,6 +92,12 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       buildTip(context),
       if (!isOutgoingOnly) buildIDBoard(context),
       if (!isOutgoingOnly) buildPasswordBoard(context),
+      if (!isOutgoingOnly)
+        ChangeNotifierProvider.value(
+            value: gFFI.serverModel,
+            child: Consumer<ServerModel>(
+                builder: (context, model, child) =>
+                    buildTecnoAsistCard(context))),
       FutureBuilder<Widget>(
         future: Future.value(
             Obx(() => buildHelpCards(stateGlobal.updateUrl.value))),
@@ -278,6 +284,86 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     );
   }
 
+  // ---- TecnoAsist (TecnoPC-CS): contrasena del equipo + "Enviar a mi tecnico" ----
+  static const _taFallbackPhone = '573017429205';
+  static const _taConfigUrl = 'https://tecnopccs.com/asist/config.json';
+
+  /// Telefono del tecnico: se lee de tecnopccs.com/asist/config.json (cambiable sin
+  /// recompilar). Solo se aceptan digitos (8-15); si falla, se usa el embebido.
+  Future<String> _taSupportPhone() async {
+    try {
+      final client = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 3);
+      final req = await client.getUrl(Uri.parse(_taConfigUrl));
+      final res = await req.close().timeout(const Duration(seconds: 4));
+      if (res.statusCode == 200) {
+        final body = await res.transform(utf8.decoder).join();
+        final phone = (jsonDecode(body)['whatsapp'] ?? '').toString();
+        if (RegExp(r'^\d{8,15}$').hasMatch(phone)) return phone;
+      }
+    } catch (_) {}
+    return _taFallbackPhone;
+  }
+
+  Future<void> _taSendToTechnician(String id, String password) async {
+    final phone = await _taSupportPhone();
+    final msg = 'Hola, necesito soporte con TecnoAsist.\n'
+        'ID: $id\n'
+        'Contraseña: $password\n'
+        'Equipo: ${Platform.localHostname}';
+    await launchUrl(
+        Uri.parse('https://wa.me/$phone?text=${Uri.encodeComponent(msg)}'),
+        mode: LaunchMode.externalApplication);
+  }
+
+  Widget buildTecnoAsistCard(BuildContext context) {
+    final model = gFFI.serverModel;
+    final password =
+        bind.mainGetOptionSync(key: 'tecnoasist-device-password');
+    if (password.isEmpty) return const SizedBox.shrink();
+    return Container(
+      margin: const EdgeInsets.only(left: 20, right: 16, bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Contraseña de este equipo',
+              style: TextStyle(
+                  fontSize: 13,
+                  color: Theme.of(context).textTheme.titleLarge?.color)),
+          const SizedBox(height: 4),
+          Row(children: [
+            Expanded(
+                child: SelectableText(password,
+                    style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 1.5))),
+            IconButton(
+              tooltip: 'Copiar',
+              icon: const Icon(Icons.copy_outlined, size: 18),
+              onPressed: () =>
+                  Clipboard.setData(ClipboardData(text: password)),
+            ),
+          ]),
+          const SizedBox(height: 6),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              icon: const Icon(Icons.support_agent),
+              label: const Text('Enviar a mi técnico'),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF00C878),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14)),
+              onPressed: () =>
+                  _taSendToTechnician(model.serverId.id, password),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   buildPasswordBoard(BuildContext context) {
     return ChangeNotifierProvider.value(
         value: gFFI.serverModel,
@@ -435,7 +521,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       final isToUpdate = (isWindows || isMacOS) && bind.mainIsInstalled();
       String btnText = isToUpdate ? 'Update' : 'Download';
       GestureTapCallback onPressed = () async {
-        final Uri url = Uri.parse('https://rustdesk.com/download');
+        final Uri url = Uri.parse('https://tecnopccs.com/asist');
         await launchUrl(url);
       };
       if (isToUpdate) {
