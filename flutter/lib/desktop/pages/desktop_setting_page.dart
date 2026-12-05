@@ -2617,7 +2617,7 @@ class _AboutState extends State<_About> {
                       .marginSymmetric(vertical: 4.0)),
               InkWell(
                   onTap: () {
-                    launchUrlString('https://tecnopccs.com');
+                    launchUrlString('https://tecnopccs.com/privacidad');
                   },
                   child: Text(
                     translate('Privacy Statement'),

@@ -1099,7 +1099,7 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
             SettingsTile(
               title: Text(translate("Privacy Statement")),
               onPressed: (context) =>
-                  launchUrlString('https://tecnopccs.com'),
+                  launchUrlString('https://tecnopccs.com/privacidad'),
               leading: Icon(Icons.privacy_tip),
             )
           ],

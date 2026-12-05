@@ -233,9 +233,9 @@ class _InstallPageBodyState extends State<_InstallPageBody>
                           InkWell(
                             hoverColor: Colors.transparent,
                             onTap: () => launchUrlString(
-                                'https://tecnopccs.com'),
+                                'https://tecnopccs.com/privacidad'),
                             child: Tooltip(
-                              message: 'https://tecnopccs.com',
+                              message: 'https://tecnopccs.com/privacidad',
                               child: Row(children: [
                                 Icon(Icons.launch_outlined, size: 16)
                                     .marginOnly(right: 5),
