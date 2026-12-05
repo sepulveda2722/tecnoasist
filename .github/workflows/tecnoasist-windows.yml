@@ -4,7 +4,7 @@ name: TecnoAsist - Windows x64
 # - Compila solo Windows x64 (cliente Flutter) + instalador autoextraible (.exe) + MSI.
 # - Sin firma de codigo (requiere certificado propio; ver TECNOASIST.md).
 # - Se activa con una etiqueta `<version>-tecnoasist.<n>` o a mano (workflow_dispatch).
-# - Las etiquetas que contengan `-test` solo generan artefactos (no publican Release).
+# - Se publica SOLO en descargas.tecnopccs.com (-test -> pruebas/, estables -> versiones/ + enlaces fijos).
 
 on:
   push:
@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   RUST_VERSION: "1.75"
@@ -236,17 +236,6 @@ jobs:
           name: tecnoasist-windows-x64-instaladores
           path: ./SignOutput
           if-no-files-found: error
-
-      - name: Publish Release (solo etiquetas que no sean -test)
-        uses: softprops/action-gh-release@de2c0eb89ae2a093876385947365aca7b0e5f844 # v1
-        if: github.ref_type == 'tag' && !contains(github.ref_name, '-test')
-        with:
-          prerelease: true
-          tag_name: ${{ github.ref_name }}
-          files: |
-            ./SignOutput/tecnoasist-*.exe
-            ./SignOutput/tecnoasist-*.msi
-            ./SignOutput/SHA256SUMS.txt
 
   # Publica en el servidor propio (descargas.tecnopccs.com). La llave solo puede
   # SUBIR archivos a esa carpeta (rrsync -wo), sin consola ni lectura.
