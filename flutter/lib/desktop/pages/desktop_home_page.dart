@@ -356,7 +356,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 14)),
               onPressed: () =>
-                  _taSendToTechnician(model.serverId.id, password),
+                  _taSendToTechnician(model.serverId.text.replaceAll(' ', ''), password),
             ),
           ),
         ],
