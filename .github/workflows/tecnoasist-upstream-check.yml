@@ -1,0 +1,25 @@
+name: TecnoAsist - Vigilar version nueva de RustDesk
+
+# Cada lunes consulta si RustDesk publico una version mas nueva que la base de este fork
+# (.tecnoasist-base-version) y, si es asi, abre un Issue con los pasos para actualizar.
+# Nota: los workflows programados solo corren desde la rama por defecto del repositorio.
+
+on:
+  schedule:
+    - cron: "0 14 * * 1"   # lunes 14:00 UTC (9:00 en Colombia)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - name: Comparar con RustDesk
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: .github/scripts/check-upstream.sh
