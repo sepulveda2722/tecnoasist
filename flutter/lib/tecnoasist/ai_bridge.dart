@@ -104,6 +104,7 @@ class TecnoAsistAiBridge {
       await _writeInfo(server.port);
       server.listen(_handle, onError: (e) => debugPrint('[IA] $e'));
       debugPrint('[IA] puente activo en 127.0.0.1:${server.port}');
+      await _writeClaudeInstructions();
     } catch (e) {
       debugPrint('[IA] no se pudo iniciar el puente: $e');
       _server = null;
@@ -132,6 +133,82 @@ class TecnoAsistAiBridge {
       // Solo el usuario puede leer el token.
       await Process.run('chmod', ['600', f.path]);
       await Process.run('chmod', ['700', dir.path]);
+    }
+  }
+
+  // ------------------------------------------------------- instrucciones Claude
+
+  static const _mBegin = '<!-- TECNOASIST-IA:INICIO (generado por TecnoAsist) -->';
+  static const _mEnd = '<!-- TECNOASIST-IA:FIN -->';
+
+  /// Ruta de la herramienta `tecnoasist-ia` en este PC.
+  static String get _toolPath {
+    if (Platform.isWindows) {
+      final dir = File(Platform.resolvedExecutable).parent.path;
+      return '$dir\\tecnoasist-ia.exe';
+    }
+    final home = Platform.environment['HOME'] ?? '';
+    for (final p in ['$home/.local/bin/tecnoasist-ia', '/usr/bin/tecnoasist-ia']) {
+      if (File(p).existsSync()) return p;
+    }
+    return 'tecnoasist-ia';
+  }
+
+  /// Si Claude Code esta instalado en el PC del tecnico (existe ~/.claude), deja
+  /// en su CLAUDE.md global como usar TecnoAsist, para que no haya que explicarlo.
+  Future<void> _writeClaudeInstructions() async {
+    try {
+      final home = Platform.isWindows
+          ? Platform.environment['USERPROFILE']
+          : Platform.environment['HOME'];
+      if (home == null || home.isEmpty) return;
+      final sep = Platform.pathSeparator;
+      final dir = Directory('$home$sep.claude');
+      if (!await dir.exists()) return;
+      final tool = _toolPath;
+      final q = tool.contains(' ') ? '& "$tool"' : tool;
+      final section = '''$_mBegin
+## TecnoAsist: soporte remoto con IA (TecnoPC-CS)
+
+El tecnico usa TecnoAsist para dar soporte a sus clientes. Cuando pida trabajar
+en "el equipo del cliente", usa la herramienta `$tool`:
+
+- `$q sesiones` : equipos con terminal remota y ventanas de control abiertas.
+- `$q ejecutar "comando"` : ejecuta en el equipo del cliente (PowerShell si es
+  Windows, bash si es Linux). Script largo: `... ejecutar -` leyendo de stdin.
+  Codigo de salida 1 = el comando fallo; 2 = error del puente.
+- `$q captura` : imagen de la ventana de control remoto (pantalla del cliente).
+  Imprime la ruta del PNG; abrela para ver la pantalla.
+- `$q clic X Y [--derecho] [--doble]`, `mover X Y`, `rueda N` : en coordenadas de la
+  ULTIMA captura. Toma una captura nueva antes de cada clic importante.
+- `$q tecla ctrl+c` / `Return` / `Escape` / `alt+F4` / `Tab` (varias separadas por espacio).
+- `$q escribir "texto"` : pega texto (tildes y enes incluidas) en el cliente.
+- `--equipo ID` cuando haya varios equipos abiertos.
+
+Requisitos: el tecnico debe tener abierta la "Terminal (beta)" del equipo (para
+ejecutar) y la ventana de control remoto visible y sin tapar (para ver y hacer clic).
+
+Reglas:
+- Pide aprobacion antes de acciones delicadas: borrar, desinstalar, cambiar el
+  registro, formatear, reiniciar o cambiar contrasenas.
+- No revises documentos, fotos, correos ni datos personales del cliente.
+- No ejecutes en el cliente codigo que use Add-Type/user32 ni capturas por
+  PowerShell: el antivirus del cliente lo bloquea. Pantalla y mouse, solo con
+  `captura`/`clic`/`tecla`.
+- Todo lo ejecutado queda registrado en la auditoria de TecnoAsist.
+$_mEnd''';
+      final f = File('${dir.path}${sep}CLAUDE.md');
+      var text = await f.exists() ? await f.readAsString() : '';
+      final b = text.indexOf(_mBegin);
+      final e = text.indexOf(_mEnd);
+      if (b >= 0 && e > b) {
+        text = text.replaceRange(b, e + _mEnd.length, section);
+      } else {
+        text = text.isEmpty ? '$section\n' : '${text.trimRight()}\n\n$section\n';
+      }
+      await f.writeAsString(text);
+    } catch (e) {
+      debugPrint('[IA] instrucciones Claude: $e');
     }
   }
 

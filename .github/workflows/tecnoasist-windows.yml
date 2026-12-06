@@ -213,6 +213,15 @@ jobs:
           # El MSI exige "<app-name>.exe" en la carpeta de distribucion
           Copy-Item -Recurse ./rustdesk ./tecnoasist-dist
           Rename-Item ./tecnoasist-dist/rustdesk.exe TecnoAsist.exe
+          # Herramienta de IA del tecnico (solo en el MSI; el portable de clientes no la lleva)
+          python -m pip install --quiet pyinstaller pillow
+          New-Item -ItemType Directory -Force -Path ./ia-build | Out-Null
+          Copy-Item ./tools/tecnoasist-ia ./ia-build/tecnoasist_ia.py
+          python -m PyInstaller --onefile --console --noconfirm --name tecnoasist-ia --distpath ./ia-build/dist --workpath ./ia-build/work --specpath ./ia-build ./ia-build/tecnoasist_ia.py
+          if ($LASTEXITCODE -ne 0) { throw "PyInstaller fallo" }
+          ./ia-build/dist/tecnoasist-ia.exe --help | Select-Object -First 3
+          if ($LASTEXITCODE -ne 0) { throw "tecnoasist-ia.exe no arranca" }
+          Copy-Item ./ia-build/dist/tecnoasist-ia.exe ./tecnoasist-dist/
           pushd ./res/msi
           New-Item -ItemType Directory -Force -Path ./Package/Resources | Out-Null
           Copy-Item ../tecnoasist/msi/*.bmp ./Package/Resources/ -Force
