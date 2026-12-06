@@ -1297,6 +1297,10 @@ fn get_api_server_(api: String, custom: String) -> String {
     if !api.is_empty() {
         return api.to_owned();
     }
+    // TecnoAsist: consola/API propia por HTTPS (sin esto seria http://<servidor>:21114, sin cifrar).
+    if custom.is_empty() {
+        return crate::tecnoasist::API_SERVER.to_owned();
+    }
     let s0 = get_custom_rendezvous_server(custom);
     if !s0.is_empty() {
         let s = crate::increase_port(&s0, -2);

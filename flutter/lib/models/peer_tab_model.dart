@@ -50,6 +50,12 @@ class PeerTabModel with ChangeNotifier {
         for (int i = 0; i < maxTabCount; i++) {
           list[i] = list[i] && isEnabled[i];
         }
+        // TecnoAsist: Libreta de direcciones y Grupos solo para tecnicos con sesion
+        // iniciada (Ajustes > Cuenta); el cliente final no ve pestanas vacias.
+        if (!gFFI.userModel.isLogin) {
+          list[3] = false;
+          list[4] = false;
+        }
         return list;
       }();
   final List<int> orders =
@@ -115,6 +121,14 @@ class PeerTabModel with ChangeNotifier {
       _currentTab = 0;
     }
     _trySetCurrentTabToFirstVisibleEnabled();
+  }
+
+  /// TecnoAsist: redibujar pestanas al iniciar/cerrar sesion (Libreta y Grupos).
+  void refreshAccountTabs() {
+    if (!gFFI.userModel.isLogin && (_currentTab == 3 || _currentTab == 4)) {
+      _currentTab = 0;
+    }
+    notifyListeners();
   }
 
   setCurrentTab(int index) {

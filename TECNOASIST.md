@@ -54,6 +54,12 @@ nuestros antes de publicar un instalador (si no, el cliente apuntaría a los ser
 - "Editar nota" en Recientes/Favoritos: opcion de equipo `tecnoasist-note`, se muestra en la
   tarjeta y entra en la busqueda (peer_to_map la expone como `note`).
 
+## Cuentas y consola (servidor propio)
+- API/consola: https://asist.tecnopccs.com (rustdesk-api en el VPS; ver repo infra `servidor/api`).
+- `src/tecnoasist.rs` `API_SERVER`; `get_api_server_` (src/common.rs) lo usa si no hay otro configurado.
+- Submodulo: se quito `disable-account` de `HARD_SETTINGS` (cuentas activas).
+- Libreta de direcciones y Grupos solo se muestran con sesion iniciada (peer_tab_model.dart).
+
 ## Monitor
 - `tecnoasist-monitor.yml`: cada 15 min prueba 21115-21117 en asist.tecnopccs.com;
   abre el Issue "Servidor TecnoAsist caido" y lo cierra al volver.

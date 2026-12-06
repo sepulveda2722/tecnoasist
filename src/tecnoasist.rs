@@ -10,6 +10,9 @@ use hbb_common::rand::{rngs::OsRng, Rng};
 /// contrasena temporal de RustDesk, que tambien se muestra en pantalla.
 pub const OPT_DEVICE_PASSWORD: &str = "tecnoasist-device-password";
 
+/// Servidor de cuentas / consola de TecnoAsist (rustdesk-api tras nginx en el VPS).
+pub const API_SERVER: &str = "https://asist.tecnopccs.com";
+
 // Sin caracteres ambiguos (0/O/o, 1/l/I) para que sea facil de dictar.
 const ALPHABET: &[u8] = b"abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const LEN: usize = 12;

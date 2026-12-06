@@ -47,6 +47,10 @@ class UserModel {
       //  For _updateLocalUserInfo, network error will be set later
       //  For login success, should clear network error
       networkError.value = '';
+      // TecnoAsist: mostrar u ocultar Libreta/Grupos segun la sesion.
+      try {
+        parent.target?.peerTabModel.refreshAccountTabs();
+      } catch (_) {}
     });
   }
 
