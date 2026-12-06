@@ -1,7 +1,8 @@
-name: TecnoAsist - Android (arm64)
+name: TecnoAsist - Android
 
 # Workflow propio (no modifica flutter-build.yml de upstream).
-# Genera el .apk de TecnoAsist para celulares modernos (arm64), firmado con la
+# Genera el .apk de TecnoAsist para arm64 (celulares modernos) y armv7 (celulares
+# de gama baja / Android Go de 32 bits, que no pueden instalar el arm64), firmado con la
 # llave propia (secretos ANDROID_*), y lo publica en descargas.tecnopccs.com
 # (etiquetas -test -> pruebas/, normales -> versiones/ + TecnoAsist-ultima.apk).
 
@@ -28,11 +29,17 @@ jobs:
     uses: ./.github/workflows/bridge.yml
 
   build-android:
-    name: Android arm64 (.apk)
+    name: Android ${{ matrix.job.arch }} (.apk)
     needs: [generate-bridge]
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        job:
+          - { arch: arm64, target: aarch64-linux-android, abi: arm64-v8a, ndk_script: ndk_arm64.sh, libcxx: aarch64-linux-android, platform: android-arm64 }
+          - { arch: armv7, target: armv7-linux-androideabi, abi: armeabi-v7a, ndk_script: ndk_arm.sh, libcxx: arm-linux-androideabi, platform: android-arm }
     env:
-      TARGET: aarch64-linux-android
+      TARGET: ${{ matrix.job.target }}
     steps:
       - name: Free Disk Space (Ubuntu)
         uses: jlumbroso/free-disk-space@54081f138730dfa15788a46383842cd2f914a1be # v1.3.1
@@ -101,7 +108,7 @@ jobs:
       - name: Install vcpkg dependencies
         shell: bash
         run: |
-          if ! ./flutter/build_android_deps.sh arm64-v8a; then
+          if ! ./flutter/build_android_deps.sh ${{ matrix.job.abi }}; then
             find "${VCPKG_ROOT}/" -name "*.log" | while read -r _1; do
               echo "$_1:"; echo "======"; cat "$_1"; echo "======"; echo ""
             done
@@ -132,9 +139,9 @@ jobs:
         run: |
           rustup target add $TARGET
           cargo install cargo-ndk --version ${{ env.CARGO_NDK_VERSION }} --locked
-          ./flutter/ndk_arm64.sh
-          mkdir -p ./flutter/android/app/src/main/jniLibs/arm64-v8a
-          cp ./target/$TARGET/release/liblibrustdesk.so ./flutter/android/app/src/main/jniLibs/arm64-v8a/librustdesk.so
+          ./flutter/${{ matrix.job.ndk_script }}
+          mkdir -p ./flutter/android/app/src/main/jniLibs/${{ matrix.job.abi }}
+          cp ./target/$TARGET/release/liblibrustdesk.so ./flutter/android/app/src/main/jniLibs/${{ matrix.job.abi }}/librustdesk.so
 
       - name: Build apk
         shell: bash
@@ -146,12 +153,12 @@ jobs:
           sed -i "s/org.gradle.jvmargs=-Xmx1024M/org.gradle.jvmargs=-Xmx2g/g" ./flutter/android/gradle.properties
           # Se compila con la firma de depuracion y despues se firma con la llave propia
           sed -i "s/signingConfigs.release/signingConfigs.debug/g" ./flutter/android/app/build.gradle
-          cp ${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so ./flutter/android/app/src/main/jniLibs/arm64-v8a/
+          cp ${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/${{ matrix.job.libcxx }}/libc++_shared.so ./flutter/android/app/src/main/jniLibs/${{ matrix.job.abi }}/
           pushd flutter
-          flutter build apk --release --target-platform android-arm64 --split-per-abi
+          flutter build apk --release --target-platform ${{ matrix.job.platform }} --split-per-abi
           popd
           mkdir -p signed-apk
-          mv flutter/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk signed-apk/tecnoasist-${{ github.ref_name }}-arm64.apk
+          mv flutter/build/app/outputs/flutter-apk/app-${{ matrix.job.abi }}-release.apk signed-apk/tecnoasist-${{ github.ref_name }}-${{ matrix.job.arch }}.apk
 
       # https://github.com/r0adkll/sign-android-release/issues/84#issuecomment-1889636075
       - name: Setup sign tool version variable
@@ -176,13 +183,12 @@ jobs:
         shell: bash
         run: |
           mkdir -p SignOutput
-          cp "${{ steps.sign.outputs.signedReleaseFile }}" SignOutput/tecnoasist-${{ github.ref_name }}-arm64.apk
-          cd SignOutput && sha256sum *.apk | tee SHA256SUMS-android.txt
+          cp "${{ steps.sign.outputs.signedReleaseFile }}" SignOutput/tecnoasist-${{ github.ref_name }}-${{ matrix.job.arch }}.apk
 
       - name: Upload apk
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: tecnoasist-android-arm64-apk
+          name: tecnoasist-android-${{ matrix.job.arch }}-apk
           path: SignOutput
           if-no-files-found: error
 
@@ -194,7 +200,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          name: tecnoasist-android-arm64-apk
+          pattern: tecnoasist-android-*-apk
+          merge-multiple: true
           path: SignOutput
       - name: Subir por rsync
         env:
@@ -213,10 +220,12 @@ jobs:
           DEST="$DEPLOY_USER@$DEPLOY_HOST"
           if [[ "$V" == *-test* ]]; then SUB=pruebas; else SUB=versiones; fi
           cd SignOutput
+          sha256sum *.apk | tee SHA256SUMS-android.txt
           rsync -e "$SSHC" --chmod=F644,D755 tecnoasist-*.apk SHA256SUMS-android.txt "$DEST:$SUB/$V/"
           if [ "$SUB" = versiones ]; then
             cp tecnoasist-$V-arm64.apk TecnoAsist-ultima.apk
-            rsync -e "$SSHC" --chmod=F644,D755 TecnoAsist-ultima.apk "$DEST:./"
+            cp tecnoasist-$V-armv7.apk TecnoAsist-ultima-armv7.apk
+            rsync -e "$SSHC" --chmod=F644,D755 TecnoAsist-ultima.apk TecnoAsist-ultima-armv7.apk "$DEST:./"
           fi
           rm -f ~/.ssh/deploy_key
           echo "Publicado en $SUB/$V"
