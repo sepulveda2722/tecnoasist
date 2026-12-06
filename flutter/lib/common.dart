@@ -3771,7 +3771,9 @@ Color? disabledTextColor(BuildContext context, bool enabled) {
 }
 
 Widget loadPowered(BuildContext context) {
-  if (bind.mainGetBuildinOption(key: "hide-powered-by-me") == 'Y') {
+  // TecnoAsist: solo se muestra la marca propia. El aviso de licencia (AGPL)
+  // sigue en Configuracion > Acerca de.
+  if (true) {
     return SizedBox.shrink();
   }
   return MouseRegion(
