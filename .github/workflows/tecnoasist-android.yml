@@ -157,7 +157,14 @@ jobs:
           sed -i "s/signingConfigs.release/signingConfigs.debug/g" ./flutter/android/app/build.gradle
           cp ${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/${{ matrix.job.libcxx }}/libc++_shared.so ./flutter/android/app/src/main/jniLibs/${{ matrix.job.abi }}/
           pushd flutter
-          flutter build apk --release --target-platform ${{ matrix.job.platform }} --split-per-abi
+          # Maven Central a veces responde 429 (Too Many Requests) cuando corren varias
+          # compilaciones a la vez: reintentar con espera en vez de fallar.
+          for intento in 1 2 3 4; do
+            if flutter build apk --release --target-platform ${{ matrix.job.platform }} --split-per-abi; then break; fi
+            if [ "$intento" = 4 ]; then exit 1; fi
+            echo "::warning::flutter build apk fallo (intento $intento); reintento en $((intento * 60)) s"
+            sleep $((intento * 60))
+          done
           popd
           mkdir -p signed-apk
           mv flutter/build/app/outputs/flutter-apk/app-${{ matrix.job.abi }}-release.apk signed-apk/tecnoasist-${{ github.ref_name }}-${{ matrix.job.arch }}.apk
