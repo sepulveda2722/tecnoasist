@@ -2438,6 +2438,11 @@ pub fn main_goto_install() -> SyncReturn<bool> {
     SyncReturn(true)
 }
 
+/// TecnoAsist: ruta del registro de sesiones del tecnico (CSV para Excel).
+pub fn main_get_session_log_path() -> SyncReturn<String> {
+    SyncReturn(crate::tecnoasist::session_log_path().to_string_lossy().to_string())
+}
+
 pub fn main_get_new_version() -> SyncReturn<String> {
     SyncReturn(get_new_version())
 }

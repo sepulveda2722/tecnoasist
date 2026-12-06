@@ -421,11 +421,31 @@ class _GeneralState extends State<_General> {
         if (!isWeb) hwcodec(),
         if (!isWeb) audio(context),
         if (!isWeb) record(context),
+        if (!isWeb && !bind.isIncomingOnly()) sessionLog(),
         if (!isWeb) WaylandCard(),
         other(),
         if (!bind.isIncomingOnly()) keyboardShortcuts(),
       ],
     ).marginOnly(bottom: _kListViewBottomMargin);
+  }
+
+  // TecnoAsist: registro de sesiones del tecnico (src/tecnoasist.rs).
+  Widget sessionLog() {
+    final path = bind.mainGetSessionLogPath();
+    return _Card(title: 'Historial de sesiones', children: [
+      Text(
+        'Cada conexión que hagas a un equipo queda anotada: fecha, hora, '
+        'minutos, ID y nombre del equipo. Se abre con Excel.',
+        softWrap: true,
+      ).marginOnly(left: _kContentHMargin, bottom: 8),
+      _Button('Abrir historial', () async {
+        if (await File(path).exists()) {
+          await launchUrl(Uri.file(path));
+        } else {
+          showToast('Aún no hay sesiones registradas');
+        }
+      }),
+    ]);
   }
 
   Widget keyboardShortcuts() {

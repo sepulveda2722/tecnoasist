@@ -889,6 +889,20 @@ abstract class BasePeerCard extends StatelessWidget {
     );
   }
 
+  /// TecnoAsist: nota local del cliente en Recientes y Favoritos.
+  @protected
+  MenuEntryBase<String> _localNoteAction(String id) {
+    return MenuEntryButton<String>(
+      childBuilder: (TextStyle? style) => Text(
+        translate('Edit note'),
+        style: style,
+      ),
+      proc: () => editLocalPeerNoteDialog(id, _update),
+      padding: menuPadding,
+      dismissOnClicked: true,
+    );
+  }
+
   @protected
   MenuEntryBase<String> _removeAction(String id) {
     return MenuEntryButton<String>(
@@ -1083,6 +1097,7 @@ class RecentPeerCard extends BasePeerCard {
     }
     if (isMobile || isDesktop || isWebDesktop) {
       menuItems.add(_renameAction(peer.id));
+      menuItems.add(_localNoteAction(peer.id));
     }
     if (await bind.mainPeerHasPassword(id: peer.id)) {
       menuItems.add(_unrememberPasswordAction(peer.id));
@@ -1126,6 +1141,7 @@ class FavoritePeerCard extends BasePeerCard {
     }
     if (isMobile || isDesktop || isWebDesktop) {
       menuItems.add(_renameAction(peer.id));
+      menuItems.add(_localNoteAction(peer.id));
     }
     if (await bind.mainPeerHasPassword(id: peer.id)) {
       menuItems.add(_unrememberPasswordAction(peer.id));

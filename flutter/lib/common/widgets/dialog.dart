@@ -2157,6 +2157,46 @@ void editAbPeerNoteDialog(String id) {
   });
 }
 
+/// TecnoAsist: nota local del cliente (Recientes/Favoritos), sin servidor de cuentas.
+void editLocalPeerNoteDialog(String id, Function() onDone) async {
+  final currentNote =
+      await bind.mainGetPeerOption(id: id, key: 'tecnoasist-note');
+  final controller = TextEditingController(text: currentNote);
+  gFFI.dialogManager.show((setState, close, context) {
+    submit() async {
+      await bind.mainSetPeerOption(
+          id: id, key: 'tecnoasist-note', value: controller.text.trim());
+      close();
+      onDone();
+    }
+
+    return CustomAlertDialog(
+      title: Text(translate("Edit note")),
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            controller: controller,
+            autofocus: true,
+            maxLines: 4,
+            minLines: 2,
+            maxLength: 300,
+            decoration: const InputDecoration(
+              labelText: 'Cliente, teléfono, dirección, observaciones...',
+            ),
+          ).workaroundFreezeLinuxMint(),
+        ],
+      ),
+      actions: [
+        dialogButton("Cancel", onPressed: close, isOutline: true),
+        dialogButton("OK", onPressed: submit),
+      ],
+      onSubmit: submit,
+      onCancel: close,
+    );
+  });
+}
+
 void renameDialog(
     {required String oldName,
     FormFieldValidator<String>? validator,

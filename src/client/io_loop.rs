@@ -161,6 +161,21 @@ impl<T: InvokeUiSession> Remote<T> {
         }
     }
 
+    /// TecnoAsist: tipo de sesion para el registro (columna "Tipo").
+    fn tecnoasist_session_kind(&self) -> &'static str {
+        if self.handler.is_file_transfer() {
+            "Archivos"
+        } else if self.handler.is_terminal() {
+            "Terminal"
+        } else if self.handler.is_view_camera() {
+            "Camara"
+        } else if self.handler.is_port_forward() {
+            "Tunel"
+        } else {
+            "Control remoto"
+        }
+    }
+
     pub async fn io_loop(&mut self, key: &str, token: &str, round: u32) {
         #[cfg(target_os = "windows")]
         let _file_clip_context_holder = {
@@ -447,6 +462,7 @@ impl<T: InvokeUiSession> Remote<T> {
                 self.handler.on_establish_connection_error(err.to_string());
             }
         }
+        crate::tecnoasist::session_ended(&self.handler.get_id(), self.tecnoasist_session_kind());
         self.handle_disconnected(round);
         #[cfg(target_os = "android")]
         for job in &mut self.write_jobs {
@@ -1769,6 +1785,12 @@ impl<T: InvokeUiSession> Remote<T> {
                                 return false;
                             }
                         }
+                        // TecnoAsist: registro de sesiones del tecnico
+                        crate::tecnoasist::session_started(
+                            &self.handler.get_id(),
+                            self.tecnoasist_session_kind(),
+                            &pi.hostname,
+                        );
                         self.handler.handle_peer_info(pi);
                         #[cfg(all(target_os = "windows", not(feature = "flutter")))]
                         self.check_clipboard_file_context();

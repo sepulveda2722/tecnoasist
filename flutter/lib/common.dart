@@ -4267,7 +4267,11 @@ String decode_http_response(http.Response resp) {
 }
 
 bool peerTabShowNote(PeerTabIndex peerTabIndex) {
-  return peerTabIndex == PeerTabIndex.ab || peerTabIndex == PeerTabIndex.group;
+  // TecnoAsist: tambien en Recientes y Favoritos (nota local del cliente).
+  return peerTabIndex == PeerTabIndex.ab ||
+      peerTabIndex == PeerTabIndex.group ||
+      peerTabIndex == PeerTabIndex.recent ||
+      peerTabIndex == PeerTabIndex.fav;
 }
 
 // TODO: We should support individual bits combinations in the future.

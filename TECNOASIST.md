@@ -47,6 +47,13 @@ nuestros antes de publicar un instalador (si no, el cliente apuntaría a los ser
 - La app movil SOLO controla PCs: sin servicio de accesibilidad, captura de pantalla,
   ventana flotante ni arranque automatico (Play Protect/Samsung bloquean ese perfil).
 
+## Registro de sesiones y notas de clientes (solo local, sin servidor de cuentas)
+- Cada conexion saliente se anota al cerrarse en `tecnoasist-sesiones.csv` (carpeta de
+  configuracion del usuario; `;` + BOM para Excel). Ajustes > General > Historial de sesiones.
+  Codigo: src/tecnoasist.rs (`session_started`/`session_ended`), enganchado en src/client/io_loop.rs.
+- "Editar nota" en Recientes/Favoritos: opcion de equipo `tecnoasist-note`, se muestra en la
+  tarjeta y entra en la busqueda (peer_to_map la expone como `note`).
+
 ## Monitor
 - `tecnoasist-monitor.yml`: cada 15 min prueba 21115-21117 en asist.tecnopccs.com;
   abre el Issue "Servidor TecnoAsist caido" y lo cierra al volver.

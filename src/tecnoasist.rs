@@ -118,3 +118,88 @@ mod tests {
         assert!(parse_build("").is_none());
     }
 }
+
+// ---------------------------------------------------------------------------
+// Registro de sesiones del tecnico (para llevar control y facturar).
+//
+// Cada conexion SALIENTE (control, archivos, terminal...) se anota al cerrarse en
+// "tecnoasist-sesiones.csv", en la carpeta de configuracion del usuario. Separador ';'
+// y BOM UTF-8 para que Excel en espanol lo abra directo en columnas.
+
+const SESSION_LOG_FILE: &str = "tecnoasist-sesiones.csv";
+
+lazy_static::lazy_static! {
+    /// (id, tipo) -> (inicio, nombre del equipo)
+    static ref OPEN_SESSIONS: std::sync::Mutex<
+        std::collections::HashMap<(String, String), (chrono::DateTime<chrono::Local>, String)>,
+    > = Default::default();
+}
+
+pub fn session_log_path() -> std::path::PathBuf {
+    Config::path(SESSION_LOG_FILE)
+}
+
+/// Llamar cuando la sesion queda establecida (el equipo remoto envio su informacion).
+pub fn session_started(id: &str, kind: &str, hostname: &str) {
+    let alias = hbb_common::config::PeerConfig::load(id)
+        .options
+        .get("alias")
+        .cloned()
+        .unwrap_or_default();
+    let name = if alias.is_empty() {
+        hostname.to_owned()
+    } else if hostname.is_empty() || alias == hostname {
+        alias
+    } else {
+        format!("{alias} ({hostname})")
+    };
+    OPEN_SESSIONS
+        .lock()
+        .unwrap()
+        .entry((id.to_owned(), kind.to_owned()))
+        .or_insert((chrono::Local::now(), name));
+}
+
+/// Llamar al cerrarse la conexion. Si nunca llego a establecerse, no anota nada.
+pub fn session_ended(id: &str, kind: &str) {
+    let Some((start, name)) = OPEN_SESSIONS
+        .lock()
+        .unwrap()
+        .remove(&(id.to_owned(), kind.to_owned()))
+    else {
+        return;
+    };
+    let end = chrono::Local::now();
+    let minutes = ((end - start).num_seconds().max(0) as f64 / 60.0 * 10.0).round() / 10.0;
+    let clean = |s: &str| s.replace([';', '\n', '\r', '"'], " ");
+    let line = format!(
+        "{};{};{};{};{};{};{}\r\n",
+        start.format("%Y-%m-%d"),
+        start.format("%H:%M"),
+        end.format("%H:%M"),
+        format!("{minutes:.1}").replace('.', ","),
+        clean(id),
+        clean(&name),
+        kind
+    );
+    if let Err(e) = append_session_line(&line) {
+        log::error!("TecnoAsist: no se pudo escribir el registro de sesiones: {e}");
+    }
+}
+
+fn append_session_line(line: &str) -> std::io::Result<()> {
+    use std::io::Write;
+    let path = session_log_path();
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let new_file = !path.exists();
+    let mut f = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)?;
+    if new_file {
+        f.write_all("\u{feff}Fecha;Inicio;Fin;Minutos;ID;Equipo;Tipo\r\n".as_bytes())?;
+    }
+    f.write_all(line.as_bytes())
+}
