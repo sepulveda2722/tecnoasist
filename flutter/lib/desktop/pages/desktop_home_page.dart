@@ -520,9 +520,9 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     if (updateUrl.isNotEmpty && !isCardClosed) {
       final String downloadUrl;
       if (isWindows) {
-        downloadUrl = 'https://descargas.tecnopccs.com/TecnoAsist-ultima.exe';
+        downloadUrl = 'https://descargas.tecnopccs.com/d/f0edc95f13edeab24328f425/TecnoAsist-ultima.exe';
       } else if (isLinux) {
-        downloadUrl = 'https://descargas.tecnopccs.com/TecnoAsist-ultima-amd64.deb';
+        downloadUrl = 'https://descargas.tecnopccs.com/d/f0edc95f13edeab24328f425/TecnoAsist-ultima-amd64.deb';
       } else {
         downloadUrl = 'https://tecnopccs.com/#soporte-remoto';
       }

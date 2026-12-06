@@ -46,7 +46,7 @@ pub fn first_run_setup() {
 // Aviso de version nueva (reemplaza la consulta a api.rustdesk.com).
 //
 // Cada compilacion lleva su etiqueta (TECNOASIST_BUILD = "1.5.3-tecnoasist.3"),
-// y el workflow de publicacion deja https://descargas.tecnopccs.com/version.json
+// y el workflow de publicacion deja version.json en la raiz de las descargas
 // con {"version": "<ultima etiqueta estable>"}. Si es mas nueva, la app muestra el
 // aviso "Hay una version nueva" que lleva a la descarga de TecnoPC-CS.
 
@@ -55,8 +55,9 @@ pub const BUILD: &str = match option_env!("TECNOASIST_BUILD") {
     Some(v) => v,
     None => "",
 };
-const VERSION_URL: &str = "https://descargas.tecnopccs.com/version.json";
-const DOWNLOADS_URL: &str = "https://descargas.tecnopccs.com/versiones";
+// Raiz publica de las descargas: ruta privada servida por nginx en el VPS.
+const VERSION_URL: &str = concat!("https://descargas.tecnopccs.com/d/f0edc95f13edeab24328f425", "/version.json");
+const DOWNLOADS_URL: &str = concat!("https://descargas.tecnopccs.com/d/f0edc95f13edeab24328f425", "/versiones");
 
 /// "1.5.3-tecnoasist.12-test" -> (version base como numero, 12)
 fn parse_build(tag: &str) -> Option<(i64, u32)> {

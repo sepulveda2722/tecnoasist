@@ -277,17 +277,19 @@ jobs:
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
           SSHC="ssh -p $DEPLOY_PORT -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes"
           DEST="$DEPLOY_USER@$DEPLOY_HOST"
+          # rrsync acepta una subida a la vez y los 4 workflows publican casi juntos: reintentar.
+          rs() { for i in 1 2 3 4 5 6; do rsync "$@" && return 0; echo "::warning::rsync ocupado, reintento $i"; sleep $((i * 20)); done; return 1; }
           # Las etiquetas -test van a pruebas/ y no mueven el enlace "ultima"
           if [[ "$V" == *-test* ]]; then SUB=pruebas; else SUB=versiones; fi
           cd SignOutput
-          rsync -e "$SSHC" --chmod=F644,D755 tecnoasist-*.exe tecnoasist-*.msi SHA256SUMS.txt "$DEST:$SUB/$V/"
+          rs -e "$SSHC" --chmod=F644,D755 tecnoasist-*.exe tecnoasist-*.msi SHA256SUMS.txt "$DEST:$SUB/$V/"
           if [ "$SUB" = versiones ]; then
             cp tecnoasist-$V-x86_64.exe TecnoAsist-ultima.exe
             cp tecnoasist-$V-x86_64.msi TecnoAsist-ultima.msi
-            rsync -e "$SSHC" --chmod=F644,D755 TecnoAsist-ultima.exe TecnoAsist-ultima.msi "$DEST:./"
+            rs -e "$SSHC" --chmod=F644,D755 TecnoAsist-ultima.exe TecnoAsist-ultima.msi "$DEST:./"
             # Aviso de version nueva en las apps ya instaladas (src/tecnoasist.rs)
             printf '{"version":"%s"}\n' "$V" > version.json
-            rsync -e "$SSHC" --chmod=F644,D755 version.json "$DEST:./"
+            rs -e "$SSHC" --chmod=F644,D755 version.json "$DEST:./"
           fi
           rm -f ~/.ssh/deploy_key
           echo "Publicado en $SUB/$V"

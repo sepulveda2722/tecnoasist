@@ -200,13 +200,15 @@ jobs:
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
           SSHC="ssh -p $DEPLOY_PORT -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes"
           DEST="$DEPLOY_USER@$DEPLOY_HOST"
+          # rrsync acepta una subida a la vez y los 4 workflows publican casi juntos: reintentar.
+          rs() { for i in 1 2 3 4 5 6; do rsync "$@" && return 0; echo "::warning::rsync ocupado, reintento $i"; sleep $((i * 20)); done; return 1; }
           if [[ "$V" == *-test* ]]; then SUB=pruebas; else SUB=versiones; fi
-          rsync -e "$SSHC" --chmod=F644,D755 *.dmg SHA256SUMS-mac-*.txt "$DEST:$SUB/$V/"
+          rs -e "$SSHC" --chmod=F644,D755 *.dmg SHA256SUMS-mac-*.txt "$DEST:$SUB/$V/"
           if [ "$SUB" = versiones ]; then
             for a in arm64 intel; do
               if [ -f "tecnoasist-$V-mac-$a.dmg" ]; then
                 cp "tecnoasist-$V-mac-$a.dmg" "TecnoAsist-ultima-mac-$a.dmg"
-                rsync -e "$SSHC" --chmod=F644,D755 "TecnoAsist-ultima-mac-$a.dmg" "$DEST:./"
+                rs -e "$SSHC" --chmod=F644,D755 "TecnoAsist-ultima-mac-$a.dmg" "$DEST:./"
               fi
             done
           fi
