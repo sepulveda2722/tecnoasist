@@ -1,7 +1,8 @@
 name: TecnoAsist - Monitor del servidor
 
 # Cada 15 minutos comprueba que el servidor de TecnoAsist (hbbs/hbbr) responda.
-# Si falla 3 veces seguidas (unos 30 s) abre un Issue "Servidor caido" (GitHub
+# Tambien vigila la consola HTTPS y el vencimiento de su certificado.
+# Si algo falla abre un Issue "Servidor TecnoAsist con problemas" (GitHub
 # avisa por correo); cuando vuelve, lo comenta y lo cierra.
 
 on:
@@ -34,6 +35,17 @@ jobs:
             done
             [ "$ok" = 1 ] || fallos="$fallos $port"
           done
+          # Consola HTTPS: debe responder y su certificado (Let's Encrypt, 90 dias, se renueva
+          # solo a los 60) debe tener mas de 20 dias; si no, la renovacion automatica fallo.
+          if ! curl -sf -o /dev/null --max-time 15 "https://$HOST/api/login-options"; then
+            fallos="$fallos consola-https"
+          fi
+          fin=$(echo | openssl s_client -connect "$HOST:443" -servername "$HOST" 2>/dev/null | openssl x509 -noout -enddate | cut -d= -f2)
+          if [ -n "$fin" ]; then
+            dias=$(( ( $(date -d "$fin" +%s) - $(date +%s) ) / 86400 ))
+            echo "Certificado HTTPS: vence en $dias dias ($fin)"
+            [ "$dias" -ge 20 ] || fallos="$fallos certificado-vence-en-${dias}-dias"
+          fi
           echo "fallos=${fallos# }" >> "$GITHUB_OUTPUT"
           if [ -n "$fallos" ]; then echo "::warning::Sin respuesta en:$fallos"; else echo "Servidor OK"; fi
 
@@ -43,12 +55,12 @@ jobs:
           GH_REPO: ${{ github.repository }}
           FALLOS: ${{ steps.check.outputs.fallos }}
         run: |
-          TITULO="Servidor TecnoAsist caido"
+          TITULO="Servidor TecnoAsist con problemas"
           abierto=$(gh issue list --state open --search "\"$TITULO\" in:title" --json number --jq '.[0].number // empty')
           ahora=$(date -u '+%Y-%m-%d %H:%M UTC')
           if [ -n "$FALLOS" ]; then
             if [ -z "$abierto" ]; then
-              gh issue create --title "$TITULO" --body "Desde $ahora el servidor asist.tecnopccs.com no responde en los puertos: $FALLOS.
+              gh issue create --title "$TITULO" --body "Desde $ahora el servidor asist.tecnopccs.com tiene problemas: $FALLOS (numeros = puertos sin respuesta).
 
           Revisar en el VPS: \`cd ~/rustdesk_server && docker compose ps && docker compose logs --tail 50\`"
             fi
