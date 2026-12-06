@@ -2465,7 +2465,13 @@ pub fn create_symmetric_key_msg(their_pk_b: [u8; 32]) -> (Bytes, Bytes, secretbo
 
 #[inline]
 pub fn using_public_server() -> bool {
-    crate::get_custom_rendezvous_server(get_option("custom-rendezvous-server")).is_empty()
+    if !crate::get_custom_rendezvous_server(get_option("custom-rendezvous-server")).is_empty() {
+        return false;
+    }
+    // TecnoAsist: sin "Servidor ID" escrito se usa el servidor compilado por defecto
+    // (asist.tecnopccs.com), que NO es publico. Antes la barra de estado mostraba
+    // "Para una conexion mas rapida, configure su propio servidor".
+    config::RENDEZVOUS_SERVERS.iter().any(|s| is_public(s))
 }
 
 pub struct ThrottledInterval {
