@@ -1297,8 +1297,9 @@ fn get_api_server_(api: String, custom: String) -> String {
     if !api.is_empty() {
         return api.to_owned();
     }
-    // TecnoAsist: consola/API propia por HTTPS (sin esto seria http://<servidor>:21114, sin cifrar).
-    if custom.is_empty() {
+    // TecnoAsist: consola/API propia por HTTPS. Sin esto seria http://<servidor>:21114, que el VPS
+    // no expone. Tambien si el equipo tiene escrito a mano nuestro propio servidor en "Servidor ID".
+    if custom.is_empty() || crate::tecnoasist::es_servidor_propio(&custom) {
         return crate::tecnoasist::API_SERVER.to_owned();
     }
     let s0 = get_custom_rendezvous_server(custom);

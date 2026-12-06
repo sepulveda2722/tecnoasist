@@ -13,6 +13,12 @@ pub const OPT_DEVICE_PASSWORD: &str = "tecnoasist-device-password";
 /// Servidor de cuentas / consola de TecnoAsist (rustdesk-api tras nginx en el VPS).
 pub const API_SERVER: &str = "https://asist.tecnopccs.com";
 
+/// true si el "Servidor ID" escrito a mano es el de TecnoAsist (con o sin puerto).
+pub fn es_servidor_propio(custom: &str) -> bool {
+    let host = custom.trim().split(':').next().unwrap_or("").trim_end_matches('.');
+    host.eq_ignore_ascii_case("asist.tecnopccs.com")
+}
+
 // Sin caracteres ambiguos (0/O/o, 1/l/I) para que sea facil de dictar.
 const ALPHABET: &[u8] = b"abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const LEN: usize = 12;
@@ -111,7 +117,15 @@ pub async fn check_update() -> hbb_common::ResultType<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::parse_build;
+    use super::{es_servidor_propio, parse_build};
+
+    #[test]
+    fn servidor_propio() {
+        assert!(es_servidor_propio("asist.tecnopccs.com"));
+        assert!(es_servidor_propio("Asist.TecnoPCCS.com:21116"));
+        assert!(!es_servidor_propio("otro.ejemplo.com"));
+        assert!(!es_servidor_propio("asist.tecnopccs.com.evil.com"));
+    }
 
     #[test]
     fn compara_etiquetas() {
