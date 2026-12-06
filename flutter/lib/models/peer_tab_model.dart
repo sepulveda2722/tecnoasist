@@ -52,7 +52,13 @@ class PeerTabModel with ChangeNotifier {
         }
         // TecnoAsist: Libreta de direcciones y Grupos solo para tecnicos con sesion
         // iniciada (Ajustes > Cuenta); el cliente final no ve pestanas vacias.
-        if (!gFFI.userModel.isLogin) {
+        // OJO: no usar gFFI aqui; este getter corre dentro del constructor de
+        // FFI (antes de que gFFI exista) y rompia el arranque de la app.
+        bool isLogin = false;
+        try {
+          isLogin = parent.target?.userModel.isLogin ?? false;
+        } catch (_) {}
+        if (!isLogin) {
           list[3] = false;
           list[4] = false;
         }
@@ -125,7 +131,8 @@ class PeerTabModel with ChangeNotifier {
 
   /// TecnoAsist: redibujar pestanas al iniciar/cerrar sesion (Libreta y Grupos).
   void refreshAccountTabs() {
-    if (!gFFI.userModel.isLogin && (_currentTab == 3 || _currentTab == 4)) {
+    final isLogin = parent.target?.userModel.isLogin ?? false;
+    if (!isLogin && (_currentTab == 3 || _currentTab == 4)) {
       _currentTab = 0;
     }
     notifyListeners();

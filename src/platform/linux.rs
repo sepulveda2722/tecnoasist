@@ -1153,7 +1153,7 @@ fn set_x11_env(desktop: &Desktop) {
 fn stop_rustdesk_servers() {
     let _ = run_cmds(&format!(
         r##"ps -ef | grep -E '{} +--server' | awk '{{print $2}}' | xargs -r kill -9"##,
-        crate::get_app_name().to_lowercase(),
+        SYSTEMD_UNIT,
     ));
 }
 
@@ -2369,7 +2369,7 @@ mod desktop {
         }
 
         fn get_display_xauth_xwayland(&mut self) {
-            let tray = format!("{} +--tray", crate::get_app_name().to_lowercase());
+            let tray = format!("{} +--tray", SYSTEMD_UNIT);
             for _ in 1..=10 {
                 let display_proc = vec![
                     XDG_DESKTOP_PORTAL,
@@ -2576,7 +2576,7 @@ mod desktop {
 
         fn get_xauth_x11(&mut self) {
             // try by direct access to window manager process by name
-            let tray = format!("{} +--tray", crate::get_app_name().to_lowercase());
+            let tray = format!("{} +--tray", SYSTEMD_UNIT);
             for _ in 1..=10 {
                 let display_proc = vec![
                     XWAYLAND,
@@ -2985,6 +2985,11 @@ fn switch_service(stop: bool) -> String {
     }
 }
 
+// TecnoAsist: el .deb conserva el nombre interno "rustdesk" (unidad rustdesk.service,
+// ejecutable /usr/share/rustdesk/rustdesk, rustdesk.desktop). get_app_name() devuelve
+// "TecnoAsist", asi que systemctl, la busqueda de procesos y el .desktop fallaban.
+const SYSTEMD_UNIT: &str = "rustdesk";
+
 pub fn uninstall_service(show_new_window: bool, _: bool) -> bool {
     if !has_cmd("systemctl") {
         // Failed when installed + flutter run + started by `show_new_window`.
@@ -2992,7 +2997,7 @@ pub fn uninstall_service(show_new_window: bool, _: bool) -> bool {
     }
     log::info!("Uninstalling service...");
     let cp = switch_service(true);
-    let app_name = crate::get_app_name().to_lowercase();
+    let app_name = SYSTEMD_UNIT;
     // systemctl kill rustdesk --tray, execute cp first
     if !run_cmds_privileged(&format!(
         "{cp} systemctl disable {app_name}; systemctl stop {app_name};"
@@ -3014,7 +3019,7 @@ pub fn install_service() -> bool {
     }
     log::info!("Installing service...");
     let cp = switch_service(false);
-    let app_name = crate::get_app_name().to_lowercase();
+    let app_name = SYSTEMD_UNIT;
     if !run_cmds_privileged(&format!(
         "{cp} systemctl enable {app_name}; systemctl start {app_name};"
     )) {
@@ -3025,7 +3030,7 @@ pub fn install_service() -> bool {
 
 fn check_if_stop_service() {
     if Config::get_option("stop-service".into()) == "Y" {
-        let app_name = crate::get_app_name().to_lowercase();
+        let app_name = SYSTEMD_UNIT;
         allow_err!(run_cmds(&format!(
             "systemctl disable {app_name}; systemctl stop {app_name}"
         )));
@@ -3154,7 +3159,7 @@ fn get_shortcuts_inhibitor_app_id() -> String {
             }
         }
     } else {
-        format!("{}.desktop", crate::get_app_name().to_lowercase())
+        format!("{}.desktop", SYSTEMD_UNIT)
     }
 }
 
