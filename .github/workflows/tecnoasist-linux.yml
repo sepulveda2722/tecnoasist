@@ -14,6 +14,8 @@ permissions:
   contents: read
 
 env:
+  # Etiqueta incrustada en la app para el aviso de version nueva (src/tecnoasist.rs)
+  TECNOASIST_BUILD: ${{ github.ref_name }}
   RUST_VERSION: "1.75"
   FLUTTER_VERSION: "3.24.5"
   VCPKG_BINARY_SOURCES: "clear;x-gha,readwrite"
@@ -215,6 +217,7 @@ jobs:
               export JOBS=""
             fi
             echo $JOBS
+            export TECNOASIST_BUILD='${{ github.ref_name }}'
             cargo build --locked --lib $JOBS --features hwcodec,flutter,unix-file-copy-paste --release
             rm -rf target/release/deps target/release/build
             rm -rf ~/.cargo

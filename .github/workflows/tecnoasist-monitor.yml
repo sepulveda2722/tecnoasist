@@ -1,0 +1,57 @@
+name: TecnoAsist - Monitor del servidor
+
+# Cada 15 minutos comprueba que el servidor de TecnoAsist (hbbs/hbbr) responda.
+# Si falla 3 veces seguidas (unos 30 s) abre un Issue "Servidor caido" (GitHub
+# avisa por correo); cuando vuelve, lo comenta y lo cierra.
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+concurrency:
+  group: tecnoasist-monitor
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Comprobar puertos
+        id: check
+        run: |
+          HOST=asist.tecnopccs.com
+          fallos=""
+          for port in 21115 21116 21117; do
+            ok=0
+            for intento in 1 2 3; do
+              if timeout 5 bash -c "</dev/tcp/$HOST/$port" 2>/dev/null; then ok=1; break; fi
+              sleep 10
+            done
+            [ "$ok" = 1 ] || fallos="$fallos $port"
+          done
+          echo "fallos=${fallos# }" >> "$GITHUB_OUTPUT"
+          if [ -n "$fallos" ]; then echo "::warning::Sin respuesta en:$fallos"; else echo "Servidor OK"; fi
+
+      - name: Abrir o cerrar aviso
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          FALLOS: ${{ steps.check.outputs.fallos }}
+        run: |
+          TITULO="Servidor TecnoAsist caido"
+          abierto=$(gh issue list --state open --search "\"$TITULO\" in:title" --json number --jq '.[0].number // empty')
+          ahora=$(date -u '+%Y-%m-%d %H:%M UTC')
+          if [ -n "$FALLOS" ]; then
+            if [ -z "$abierto" ]; then
+              gh issue create --title "$TITULO" --body "Desde $ahora el servidor asist.tecnopccs.com no responde en los puertos: $FALLOS.
+
+          Revisar en el VPS: \`cd ~/rustdesk_server && docker compose ps && docker compose logs --tail 50\`"
+            fi
+          elif [ -n "$abierto" ]; then
+            gh issue close "$abierto" --comment "Servidor de nuevo en linea ($ahora)."
+          fi

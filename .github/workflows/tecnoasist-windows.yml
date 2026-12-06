@@ -16,6 +16,8 @@ permissions:
   contents: read
 
 env:
+  # Etiqueta incrustada en la app para el aviso de version nueva (src/tecnoasist.rs)
+  TECNOASIST_BUILD: ${{ github.ref_name }}
   RUST_VERSION: "1.75"
   FLUTTER_VERSION: "3.24.5"
   LLVM_VERSION: "15.0.6"
@@ -283,6 +285,9 @@ jobs:
             cp tecnoasist-$V-x86_64.exe TecnoAsist-ultima.exe
             cp tecnoasist-$V-x86_64.msi TecnoAsist-ultima.msi
             rsync -e "$SSHC" --chmod=F644,D755 TecnoAsist-ultima.exe TecnoAsist-ultima.msi "$DEST:./"
+            # Aviso de version nueva en las apps ya instaladas (src/tecnoasist.rs)
+            printf '{"version":"%s"}\n' "$V" > version.json
+            rsync -e "$SSHC" --chmod=F644,D755 version.json "$DEST:./"
           fi
           rm -f ~/.ssh/deploy_key
           echo "Publicado en $SUB/$V"

@@ -514,31 +514,26 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   }
 
   Widget buildHelpCards(String updateUrl) {
-    if (!bind.isCustomClient() &&
-        updateUrl.isNotEmpty &&
-        !isCardClosed &&
-        bind.mainUriPrefixSync().contains('rustdesk')) {
-      final isToUpdate = (isWindows || isMacOS) && bind.mainIsInstalled();
-      String btnText = isToUpdate ? 'Update' : 'Download';
-      GestureTapCallback onPressed = () async {
-        final Uri url = Uri.parse('https://tecnopccs.com/asist');
-        await launchUrl(url);
-      };
-      if (isToUpdate) {
-        onPressed = () {
-          handleUpdate(updateUrl);
-        };
+    // TecnoAsist: aviso de version nueva (consulta a descargas.tecnopccs.com).
+    // El boton descarga el instalador de TecnoPC-CS; instalarlo encima conserva
+    // el ID y la contrasena del equipo.
+    if (updateUrl.isNotEmpty && !isCardClosed) {
+      final String downloadUrl;
+      if (isWindows) {
+        downloadUrl = 'https://descargas.tecnopccs.com/TecnoAsist-ultima.exe';
+      } else if (isLinux) {
+        downloadUrl = 'https://descargas.tecnopccs.com/TecnoAsist-ultima-amd64.deb';
+      } else {
+        downloadUrl = 'https://tecnopccs.com/#soporte-remoto';
       }
       return buildInstallCard(
           "Status",
           "${translate("new-version-of-{${bind.mainGetAppNameSync()}}-tip")} (${bind.mainGetNewVersion()}).",
-          btnText,
-          onPressed,
-          closeButton: true,
-          help: isToUpdate ? 'Changelog' : null,
-          link: isToUpdate
-              ? 'https://github.com/rustdesk/rustdesk/releases/tag/${bind.mainGetNewVersion()}'
-              : null);
+          'Download new version',
+          () async {
+            await launchUrl(Uri.parse(downloadUrl));
+          },
+          closeButton: true);
     }
     if (systemError.isNotEmpty) {
       return buildInstallCard("", systemError, "", () {});

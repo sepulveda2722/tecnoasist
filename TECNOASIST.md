@@ -34,6 +34,23 @@ cd ../.. && git add libs/hbb_common && git commit -m "actualizar a 1.5.4"
 Después de actualizar, VERIFICAR siempre que `RENDEZVOUS_SERVERS` y `RS_PUB_KEY` siguen siendo los
 nuestros antes de publicar un instalador (si no, el cliente apuntaría a los servidores de RustDesk).
 
+## Aviso de version nueva
+- Cada compilacion incrusta su etiqueta (`TECNOASIST_BUILD`, env de los workflows).
+- Al publicar una version estable, el workflow de Windows sube `version.json`
+  (`{"version":"<etiqueta>"}`) a la raiz de descargas.tecnopccs.com.
+- La app (src/tecnoasist.rs `check_update`) lo compara con su etiqueta y muestra
+  "Hay una nueva version" con el boton de descarga. Nunca consulta api.rustdesk.com.
+- Las etiquetas `-test` no publican `version.json`.
+
+## Android
+- APK arm64 y armv7 (`TecnoAsist-ultima.apk` / `TecnoAsist-ultima-armv7.apk`).
+- La app movil SOLO controla PCs: sin servicio de accesibilidad, captura de pantalla,
+  ventana flotante ni arranque automatico (Play Protect/Samsung bloquean ese perfil).
+
+## Monitor
+- `tecnoasist-monitor.yml`: cada 15 min prueba 21115-21117 en asist.tecnopccs.com;
+  abre el Issue "Servidor TecnoAsist caido" y lo cierra al volver.
+
 ## Versionado
 Etiquetas propias `<version-rustdesk>-tecnoasist.<n>` (ej. `1.5.3-tecnoasist.1`).
 

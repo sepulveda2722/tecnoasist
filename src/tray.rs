@@ -153,6 +153,21 @@ fn make_tray() -> hbb_common::ResultType<()> {
             }
             // We create the icon once the event loop is actually running
             // to prevent issues like https://github.com/tauri-apps/tray-icon/issues/90
+            // TecnoAsist: en Linux el indicador toma su titulo (el que se ve al pasar el
+            // mouse) del nombre del programa, que es el ejecutable "rustdesk".
+            #[cfg(target_os = "linux")]
+            {
+                extern "C" {
+                    fn g_set_prgname(prgname: *const std::os::raw::c_char);
+                    fn g_set_application_name(name: *const std::os::raw::c_char);
+                }
+                if let Ok(name) = std::ffi::CString::new(crate::get_app_name()) {
+                    unsafe {
+                        g_set_prgname(name.as_ptr());
+                        g_set_application_name(name.as_ptr());
+                    }
+                }
+            }
             let mut builder = TrayIconBuilder::new()
                 .with_id(crate::get_app_name().to_lowercase())
                 .with_menu(Box::new(tray_menu.clone()))

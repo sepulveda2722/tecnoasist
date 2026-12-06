@@ -1058,9 +1058,7 @@ pub fn is_modifier(evt: &KeyEvent) -> bool {
 }
 
 pub fn check_software_update() {
-    if is_custom_client() {
-        return;
-    }
+    // TecnoAsist (cliente personalizado): consulta propia en descargas.tecnopccs.com.
     let opt = LocalConfig::get_option(keys::OPTION_ENABLE_CHECK_UPDATE);
     if config::option2bool(keys::OPTION_ENABLE_CHECK_UPDATE, &opt) {
         std::thread::spawn(move || allow_err!(do_check_software_update()));
@@ -1145,7 +1143,7 @@ pub(crate) fn display_version_from_release_id(release_id: &str) -> ResultType<St
     Ok(display_version.to_owned())
 }
 
-fn clear_software_update_url() {
+pub(crate) fn clear_software_update_url() {
     let mut update_url = SOFTWARE_UPDATE_URL.lock().unwrap();
     *update_url = String::new();
 }
@@ -1177,13 +1175,10 @@ fn process_software_update_check_response(bytes: Bytes) -> ResultType<()> {
 // Because the url is always `https://api.rustdesk.com/version/latest`.
 #[tokio::main(flavor = "current_thread")]
 pub async fn do_check_software_update() -> hbb_common::ResultType<()> {
-    // TecnoAsist: no consultar api.rustdesk.com. Su respuesta anuncia versiones de
-    // RustDesk y enlaza a sus descargas: el cliente podria cambiar TecnoAsist por
-    // RustDesk original (conectado a servidores ajenos). Tampoco se envia la huella
-    // del equipo a terceros. Las actualizaciones se publican en descargas.tecnopccs.com.
-    clear_software_update_url();
-    if true {
-        return Ok(());
+    // TecnoAsist: nunca consultar api.rustdesk.com (anuncia versiones de RustDesk y
+    // recibe la huella del equipo). Las versiones se publican en descargas.tecnopccs.com.
+    if is_custom_client() {
+        return crate::tecnoasist::check_update().await;
     }
     let (request, url) =
         hbb_common::version_check_request(hbb_common::VER_TYPE_RUSTDESK_CLIENT.to_string());

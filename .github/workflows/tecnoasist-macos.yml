@@ -17,6 +17,8 @@ permissions:
   contents: read
 
 env:
+  # Etiqueta incrustada en la app para el aviso de version nueva (src/tecnoasist.rs)
+  TECNOASIST_BUILD: ${{ github.ref_name }}
   MAC_RUST_VERSION: "1.81"
   FLUTTER_VERSION: "3.24.5"
   FLUTTER_MACOS_ARM_VERSION: "3.44.9"

@@ -16,6 +16,8 @@ permissions:
   contents: read
 
 env:
+  # Etiqueta incrustada en la app para el aviso de version nueva (src/tecnoasist.rs)
+  TECNOASIST_BUILD: ${{ github.ref_name }}
   RUST_VERSION: "1.75"
   CARGO_NDK_VERSION: "3.1.2"
   ANDROID_FLUTTER_VERSION: "3.24.5"
