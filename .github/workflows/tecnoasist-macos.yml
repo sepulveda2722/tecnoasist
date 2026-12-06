@@ -1,0 +1,212 @@
+name: TecnoAsist - macOS (.dmg)
+
+# Workflow propio (no modifica flutter-build.yml de upstream).
+# Genera TecnoAsist.app para Mac con chip Apple (arm64) y con Intel (x86_64), sin
+# firma de Apple (firma ad-hoc): la primera vez el usuario debe permitirlo en
+# Configuracion > Privacidad y seguridad > "Abrir de todos modos".
+# Publica en descargas.tecnopccs.com (-test -> pruebas/, normales -> versiones/ +
+# TecnoAsist-ultima-mac-arm64.dmg / TecnoAsist-ultima-mac-intel.dmg).
+
+on:
+  push:
+    tags:
+      - "*-tecnoasist.*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  MAC_RUST_VERSION: "1.81"
+  FLUTTER_VERSION: "3.24.5"
+  FLUTTER_MACOS_ARM_VERSION: "3.44.9"
+  VCPKG_BINARY_SOURCES: "clear;x-gha,readwrite"
+  VCPKG_COMMIT_ID: "9e593bb18ea69cc5095e012465dcd675a822ed0d"
+  VERSION: "1.5.3"
+
+jobs:
+  generate-bridge:
+    uses: ./.github/workflows/bridge.yml
+
+  build-macos:
+    name: macOS ${{ matrix.job.arch }}
+    runs-on: ${{ matrix.job.os }}
+    needs: [generate-bridge]
+    strategy:
+      fail-fast: false
+      matrix:
+        job:
+          - { target: aarch64-apple-darwin, os: macos-15, arch: arm64, extra-build-args: "--screencapturekit", vcpkg-triplet: arm64-osx }
+          - { target: x86_64-apple-darwin, os: macos-15-intel, arch: intel, extra-build-args: "", vcpkg-triplet: x64-osx }
+    steps:
+      - name: Export GitHub Actions cache environment variables
+        uses: actions/github-script@d7906e4ad0b1822421a7e6a35d5ca353c962f410 # v6
+        with:
+          script: |
+            core.exportVariable('ACTIONS_CACHE_URL', process.env.ACTIONS_CACHE_URL || '');
+            core.exportVariable('ACTIONS_RUNTIME_TOKEN', process.env.ACTIONS_RUNTIME_TOKEN || '');
+
+      - name: Checkout source code
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          submodules: recursive
+
+      # Guardia: la app NUNCA debe apuntar a los servidores de RustDesk.
+      - name: Verificar servidor, clave y marca de TecnoAsist
+        run: |
+          grep -q 'RENDEZVOUS_SERVERS: &\[&str\] = &\["asist.tecnopccs.com"\]' libs/hbb_common/src/config.rs || { echo "::error::servidor incorrecto"; exit 1; }
+          grep -q '59ric0UP9nuobT+aE6LNQl3ApL30VOLoaPcOXe73lLw=' libs/hbb_common/src/config.rs || { echo "::error::clave incorrecta"; exit 1; }
+          grep -q 'APP_NAME: RwLock<String> = RwLock::new("TecnoAsist"' libs/hbb_common/src/config.rs || { echo "::error::APP_NAME incorrecto"; exit 1; }
+          grep -q '^PRODUCT_NAME = TecnoAsist$' flutter/macos/Runner/Configs/AppInfo.xcconfig || { echo "::error::PRODUCT_NAME incorrecto"; exit 1; }
+
+      - name: Install build runtime
+        run: |
+          brew install llvm create-dmg
+          if ! command -v pkg-config &>/dev/null; then brew install pkg-config; fi
+
+      - name: Install NASM 2.16
+        run: |
+          wget https://www.nasm.us/pub/nasm/releasebuilds/2.16.03/macosx/nasm-2.16.03-macosx.zip
+          unzip nasm-2.16.03-macosx.zip
+          sudo cp nasm-2.16.03/nasm /usr/local/bin/nasm
+          nasm --version
+
+      - name: Install flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          channel: "stable"
+          flutter-version: ${{ matrix.job.arch == 'arm64' && env.FLUTTER_MACOS_ARM_VERSION || env.FLUTTER_VERSION }}
+
+      - name: Keep CocoaPods for Flutter 3.44 (arm64)
+        if: ${{ matrix.job.arch == 'arm64' }}
+        run: flutter config --no-enable-swift-package-manager
+
+      - name: Patch flutter
+        if: ${{ matrix.job.arch == 'intel' }}
+        run: |
+          cd $(dirname $(dirname $(which flutter)))
+          git apply ${{ github.workspace }}/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff
+
+      - name: Workaround for flutter issue
+        shell: bash
+        run: |
+          cd "$(dirname "$(which flutter)")"
+          sed -i -e 's/_setFramesEnabledState(false);/\/\/_setFramesEnabledState(false);/g' ../packages/flutter/lib/src/scheduler/binding.dart
+
+      - name: Patch sources for Flutter 3.44 (arm64)
+        if: ${{ matrix.job.arch == 'arm64' }}
+        shell: bash
+        run: |
+          brew install gnu-sed
+          export PATH="$(brew --prefix gnu-sed)/libexec/gnubin:$PATH"
+          bash .github/patches/apply_flutter_3.44_source_patches.sh
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9 # v1
+        with:
+          toolchain: ${{ env.MAC_RUST_VERSION }}
+          targets: ${{ matrix.job.target }}
+          components: "rustfmt"
+
+      - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
+        with:
+          prefix-key: tecnoasist-${{ matrix.job.os }}
+
+      - name: Restore bridge files
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: ${{ matrix.job.arch == 'arm64' && 'bridge-artifact-flutter-3.44' || 'bridge-artifact' }}
+          path: ./
+
+      - name: Setup vcpkg with Github Actions binary cache
+        uses: lukka/run-vcpkg@b1a0dd252f06b9e25b3c022a9a03bd7a427fb6a2 # v11
+        with:
+          vcpkgGitCommitId: ${{ env.VCPKG_COMMIT_ID }}
+          doNotCache: false
+
+      - name: Install vcpkg dependencies
+        run: |
+          if ! $VCPKG_ROOT/vcpkg install --x-install-root="$VCPKG_ROOT/installed"; then
+            find "${VCPKG_ROOT}/" -name "*.log" | while read -r _1; do
+              echo "$_1:"; echo "======"; cat "$_1"; echo "======"; echo ""
+            done
+            exit 1
+          fi
+
+      - name: Build TecnoAsist
+        run: |
+          if [ "${{ matrix.job.target }}" = "aarch64-apple-darwin" ]; then
+            MIN_MACOS_VERSION="12.3"
+            sed -i -e "s/MACOSX_DEPLOYMENT_TARGET\=[0-9]*.[0-9]*/MACOSX_DEPLOYMENT_TARGET=${MIN_MACOS_VERSION}/" build.py
+            sed -i -e "s/platform :osx, '.*'/platform :osx, '${MIN_MACOS_VERSION}'/" flutter/macos/Podfile
+            sed -i -e "s/osx_minimum_system_version = \"[0-9]*.[0-9]*\"/osx_minimum_system_version = \"${MIN_MACOS_VERSION}\"/" Cargo.toml
+            sed -i -e "s/MACOSX_DEPLOYMENT_TARGET = [0-9]*.[0-9]*;/MACOSX_DEPLOYMENT_TARGET = ${MIN_MACOS_VERSION};/" flutter/macos/Runner.xcodeproj/project.pbxproj
+            export MACOSX_DEPLOYMENT_TARGET=${MIN_MACOS_VERSION}
+          fi
+          ./build.py --flutter --hwcodec --unix-file-copy-paste ${{ matrix.job.extra-build-args }}
+          APP=./flutter/build/macos/Build/Products/Release/TecnoAsist.app
+          test -d "$APP" || { echo "::error::no se genero TecnoAsist.app"; ls ./flutter/build/macos/Build/Products/Release/; exit 1; }
+          # Se agrego el binario 'service' despues de compilar: volver a firmar (ad-hoc)
+          codesign --force --deep -s - "$APP"
+          codesign --verify --deep --strict "$APP"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleName" -c "Print :CFBundleIdentifier" "$APP/Contents/Info.plist"
+
+      - name: Crear dmg
+        run: |
+          CREATE_DMG="$(readlink -f "$(command -v create-dmg)")"
+          sed -i -e 's/MAXIMUM_UNMOUNTING_ATTEMPTS=3/MAXIMUM_UNMOUNTING_ATTEMPTS=7/' "$CREATE_DMG"
+          mkdir -p SignOutput
+          create-dmg --volname "TecnoAsist" --icon "TecnoAsist.app" 200 190 --hide-extension "TecnoAsist.app" \
+            --window-size 800 400 --app-drop-link 600 185 \
+            SignOutput/tecnoasist-${{ github.ref_name }}-mac-${{ matrix.job.arch }}.dmg \
+            ./flutter/build/macos/Build/Products/Release/TecnoAsist.app
+          cd SignOutput && shasum -a 256 *.dmg | tee SHA256SUMS-mac-${{ matrix.job.arch }}.txt
+
+      - name: Upload dmg
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: tecnoasist-macos-${{ matrix.job.arch }}
+          path: SignOutput
+          if-no-files-found: error
+
+  publicar:
+    name: Publicar en descargas.tecnopccs.com
+    needs: build-macos
+    if: always() && github.ref_type == 'tag' && needs.build-macos.result != 'cancelled'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: tecnoasist-macos-*
+          path: SignOutput
+          merge-multiple: true
+      - name: Subir por rsync
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          V: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          cd SignOutput
+          ls -l
+          compgen -G "*.dmg" > /dev/null || { echo "::error::no hay dmg para publicar"; exit 1; }
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          SSHC="ssh -p $DEPLOY_PORT -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes"
+          DEST="$DEPLOY_USER@$DEPLOY_HOST"
+          if [[ "$V" == *-test* ]]; then SUB=pruebas; else SUB=versiones; fi
+          rsync -e "$SSHC" --chmod=F644,D755 *.dmg SHA256SUMS-mac-*.txt "$DEST:$SUB/$V/"
+          if [ "$SUB" = versiones ]; then
+            for a in arm64 intel; do
+              if [ -f "tecnoasist-$V-mac-$a.dmg" ]; then
+                cp "tecnoasist-$V-mac-$a.dmg" "TecnoAsist-ultima-mac-$a.dmg"
+                rsync -e "$SSHC" --chmod=F644,D755 "TecnoAsist-ultima-mac-$a.dmg" "$DEST:./"
+              fi
+            done
+          fi
+          rm -f ~/.ssh/deploy_key
+          echo "Publicado en $SUB/$V"
