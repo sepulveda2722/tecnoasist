@@ -89,15 +89,17 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         alignment: Alignment.center,
         child: loadLogo(),
       ),
-      buildTip(context),
-      if (!isOutgoingOnly) buildIDBoard(context),
-      if (!isOutgoingOnly) buildPasswordBoard(context),
+      if (isOutgoingOnly) buildTip(context),
       if (!isOutgoingOnly)
-        ChangeNotifierProvider.value(
-            value: gFFI.serverModel,
-            child: Consumer<ServerModel>(
-                builder: (context, model, child) =>
-                    buildTecnoAsistCard(context))),
+        _taDeviceCard(context, [
+          buildIDBoard(context),
+          buildPasswordBoard(context),
+          ChangeNotifierProvider.value(
+              value: gFFI.serverModel,
+              child: Consumer<ServerModel>(
+                  builder: (context, model, child) =>
+                      buildTecnoAsistCard(context))),
+        ]),
       FutureBuilder<Widget>(
         future: Future.value(
             Obx(() => buildHelpCards(stateGlobal.updateUrl.value))),
@@ -135,7 +137,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     return ChangeNotifierProvider.value(
       value: gFFI.serverModel,
       child: Container(
-        width: isIncomingOnly ? 280.0 : 200.0,
+        width: isIncomingOnly ? 280.0 : 290.0,
         color: Theme.of(context).colorScheme.background,
         child: Stack(
           children: [
@@ -148,7 +150,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                     children: children,
                   ),
                 ),
-                Expanded(child: Container())
+                Expanded(child: Container()),
+                if (!isOutgoingOnly) _taBottomLinks(context),
               ],
             ),
             if (isOutgoingOnly)
@@ -194,19 +197,15 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   buildIDBoard(BuildContext context) {
     final model = gFFI.serverModel;
     return Container(
-      margin: const EdgeInsets.only(left: 20, right: 11),
-      height: 57,
+      margin: const EdgeInsets.only(left: 0, right: 0),
+      height: 72,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.baseline,
         textBaseline: TextBaseline.alphabetic,
         children: [
-          Container(
-            width: 2,
-            decoration: const BoxDecoration(color: MyTheme.accent),
-          ).marginOnly(top: 5),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.only(left: 7),
+              padding: const EdgeInsets.only(left: 4),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -242,10 +241,13 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                         readOnly: true,
                         decoration: InputDecoration(
                           border: InputBorder.none,
-                          contentPadding: EdgeInsets.only(top: 10, bottom: 10),
+                          filled: false,
+                          contentPadding: EdgeInsets.only(top: 6, bottom: 6),
                         ),
                         style: TextStyle(
-                          fontSize: 22,
+                          fontSize: 28,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.5,
                         ),
                       ).workaroundFreezeLinuxMint(),
                     ),
@@ -322,7 +324,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         bind.mainGetOptionSync(key: 'tecnoasist-device-password');
     if (password.isEmpty) return const SizedBox.shrink();
     return Container(
-      margin: const EdgeInsets.only(left: 20, right: 16, bottom: 12),
+      margin: const EdgeInsets.only(left: 4, right: 4, bottom: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -364,6 +366,61 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     );
   }
 
+  // TecnoAsist: tarjeta "Tu equipo" que agrupa ID, contrasenas y "Enviar a mi tecnico".
+  Widget _taDeviceCard(BuildContext context, List<Widget> children) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final muted =
+        Theme.of(context).textTheme.titleLarge?.color?.withOpacity(0.6);
+    return Container(
+      margin: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+      padding: const EdgeInsets.fromLTRB(14, 14, 10, 4),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF152238) : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+            color: isDark ? const Color(0xFF25365A) : const Color(0xFFDDE4EE)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('TU EQUIPO',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.6,
+                      color: muted))
+              .marginOnly(left: 4, bottom: 2),
+          ...children,
+        ],
+      ),
+    );
+  }
+
+  // TecnoAsist: accesos fijos abajo del panel izquierdo.
+  Widget _taBottomLinks(BuildContext context) {
+    final style = TextButton.styleFrom(
+        foregroundColor:
+            Theme.of(context).textTheme.titleLarge?.color?.withOpacity(0.75),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12));
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+      child: Row(children: [
+        if (!bind.isDisableSettings())
+          TextButton.icon(
+              style: style,
+              onPressed: DesktopTabPage.onAddSetting,
+              icon: const Icon(Icons.settings_outlined, size: 18),
+              label: Text(translate('Settings'))),
+        TextButton.icon(
+            style: style,
+            onPressed: () => launchUrl(Uri.parse('https://tecnopccs.com'),
+                mode: LaunchMode.externalApplication),
+            icon: const Icon(Icons.help_outline, size: 18),
+            label: const Text('Ayuda')),
+      ]),
+    );
+  }
+
   buildPasswordBoard(BuildContext context) {
     return ChangeNotifierProvider.value(
         value: gFFI.serverModel,
@@ -381,19 +438,14 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     final showOneTime = model.approveMode != 'click' &&
         model.verificationMethod != kUsePermanentPassword;
     return Container(
-      margin: EdgeInsets.only(left: 20.0, right: 16, top: 13, bottom: 13),
+      margin: EdgeInsets.only(left: 0, right: 0, top: 6, bottom: 10),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.baseline,
         textBaseline: TextBaseline.alphabetic,
         children: [
-          Container(
-            width: 2,
-            height: 52,
-            decoration: BoxDecoration(color: MyTheme.accent),
-          ),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.only(left: 7),
+              padding: const EdgeInsets.only(left: 4),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -419,6 +471,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                             readOnly: true,
                             decoration: InputDecoration(
                               border: InputBorder.none,
+                              filled: false,
                               contentPadding:
                                   EdgeInsets.only(top: 14, bottom: 10),
                             ),

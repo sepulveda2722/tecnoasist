@@ -306,7 +306,14 @@ class _PeerCardState extends State<_PeerCard>
               children: [
                 Expanded(
                   child: Container(
-                    color: str2color('${peer.id}${peer.platform}', 0x7f),
+                    // TecnoAsist: fondo con los colores de la marca.
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFF12324A), Color(0xFF0F5C55)],
+                      ),
+                    ),
                     child: Row(
                       children: [
                         Expanded(
