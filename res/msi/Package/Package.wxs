@@ -20,7 +20,13 @@
 		     msi is built without template mode and keeps a single cabinet. -->
 		<!--$Media2End$-->
 		<Icon Id="AppIcon" SourceFile="Resources\icon.ico" />
-		<CustomAction Id="BlockSelfInstalledApp" Error="!(loc.AnotherAppDialogDescription)" />
+		<!-- TecnoAsist: si el equipo tiene una instalacion hecha con el .exe, el MSI
+		     ya no la bloquea: cierra su programa (rustdesk.exe), el servicio se
+		     detiene y reemplaza con TryStopDeleteService y la entrada vieja de
+		     "Programas instalados" se quita (Regs.wxs). La configuracion (ID y
+		     contrasena) no se toca. -->
+		<StandardDirectory Id="System64Folder" />
+		<CustomAction Id="TaCloseExeInstall" Directory="System64Folder" ExeCommand="cmd.exe /c taskkill /F /T /IM rustdesk.exe" Execute="deferred" Impersonate="no" Return="ignore" />
 
 		<!-- User Interface -->
 		<WixVariable Id="WixUILicenseRtf" Value="License.rtf" />
@@ -28,12 +34,8 @@
 		<ui:WixUI Id="UI_MyInstallDialog" InstallDirectory="INSTALLFOLDER_INNER" />
 		<UIRef Id="WixUI_ErrorProgressText" />
 
-		<InstallUISequence>
-			<Show Dialog="UI_AnotherAppDialog" Before="WelcomeDlg" Condition="NOT Installed AND (APP_WINDOWS_INSTALLER=&quot;#0&quot; OR APP_WINDOWS_INSTALLER32=&quot;#0&quot;)"/>
-		</InstallUISequence>
-
 		<InstallExecuteSequence>
-			<Custom Action="BlockSelfInstalledApp" After="AppSearch" Condition="NOT Installed AND (APP_WINDOWS_INSTALLER=&quot;#0&quot; OR APP_WINDOWS_INSTALLER32=&quot;#0&quot;)" />
+			<Custom Action="TaCloseExeInstall" Before="InstallFiles" Condition="NOT Installed AND (APP_WINDOWS_INSTALLER=&quot;#0&quot; OR APP_WINDOWS_INSTALLER32=&quot;#0&quot;)" />
 			<InstallExecute After="RemoveExistingProducts" />
 
 			<!--Only do InstallValidate if is not Uninstall-->

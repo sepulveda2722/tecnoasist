@@ -368,6 +368,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
 
   // ---- TecnoAsist: tarjeta "Tu equipo" (diseno propio de TecnoPC-CS) ----
   final RxBool _taShowPwd = false.obs;
+  String _taLastPwd = '';
 
   Widget _taStatusPill(BuildContext context, SvcStatus status) {
     final Color color;
@@ -997,6 +998,14 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     super.initState();
     _updateTimer = periodic_immediate(const Duration(seconds: 1), () async {
       await gFFI.serverModel.fetchID();
+      // TecnoAsist: la contrasena del equipo puede llegar unos segundos despues
+      // de abrir la ventana (primer arranque, servicio iniciando); al llegar se
+      // muestra junto con el boton "Enviar a mi tecnico".
+      final taPwd = bind.mainGetOptionSync(key: 'tecnoasist-device-password');
+      if (taPwd != _taLastPwd) {
+        _taLastPwd = taPwd;
+        if (mounted) setState(() {});
+      }
       final error = await bind.mainGetError();
       if (systemError != error) {
         systemError = error;

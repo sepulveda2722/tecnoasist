@@ -684,8 +684,11 @@ pub async fn start_server(is_server: bool, no_server: bool) {
             }
         }
         crate::common::set_server_running(true);
+        // TecnoAsist: contrasena fija del equipo tambien cuando en Windows la
+        // ventana atiende las conexiones sin el servicio (servicio detenido o
+        // aun no iniciado); antes solo se creaba en el proceso --server.
+        crate::tecnoasist::first_run_setup();
         if !cfg!(windows) || crate::is_server() {
-            crate::tecnoasist::first_run_setup();
             std::thread::spawn(move || {
                 if let Err(err) = crate::ipc::start("") {
                     log::error!("Failed to start ipc: {}", err);
