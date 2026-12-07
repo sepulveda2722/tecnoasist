@@ -151,7 +151,7 @@ class _PeerTabPageState extends State<PeerTabPage>
     final textColor = Theme.of(context).textTheme.titleLarge?.color;
     return Container(
       height: 36,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: selected
@@ -750,6 +750,12 @@ class _PeerSearchBarState extends State<PeerSearchBar> {
       (isDesktop || isWebDesktop) && !stateGlobal.isPortrait.isTrue;
   var drawer = false;
 
+  // Se achica en ventanas angostas para no tapar las pestanas.
+  double _taSearchWidth(BuildContext context) {
+    final w = MediaQuery.of(context).size.width - 320 - 60 - 330 - 110;
+    return w.clamp(140.0, 240.0);
+  }
+
   @override
   Widget build(BuildContext context) {
     return (drawer || _taFixed)
@@ -779,7 +785,7 @@ class _PeerSearchBarState extends State<PeerSearchBar> {
           extentOffset: peerSearchTextController.value.text.length);
     });
     return Obx(() => Container(
-          width: stateGlobal.isPortrait.isTrue ? 120 : (_taFixed ? 240 : 140),
+          width: stateGlobal.isPortrait.isTrue ? 120 : (_taFixed ? _taSearchWidth(context) : 140),
           height: _taFixed ? 40 : null,
           decoration: _taFixed
               ? TaColors.cardDecoration(context, radius: 10)
