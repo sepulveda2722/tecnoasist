@@ -704,6 +704,27 @@ def measured_glibc_floor():
     return f'2.{minor}'
 
 
+def tecnoasist_brand_control():
+    # TecnoAsist: el instalador de paquetes muestra el nombre del paquete ("Actualizando rustdesk").
+    # Se llama "tecnoasist" y reemplaza al paquete viejo "rustdesk" (mismo contenido y rutas
+    # internas /usr/share/rustdesk, rustdesk.service). La version lleva el numero de compilacion
+    # (1.5.3+tecnoasist18; las de prueba 1.5.3+tecnoasist17~test, que ordena por debajo).
+    import re as _re
+    path = '../res/DEBIAN/control'
+    body = open(path).read()
+    if not body.startswith('Package: rustdesk\n'):
+        raise Exception('TecnoAsist: control inesperado, no se pudo renombrar el paquete')
+    body = body.replace('Package: rustdesk\n',
+                        'Package: tecnoasist\nConflicts: rustdesk\nReplaces: rustdesk\nProvides: rustdesk\n', 1)
+    tag = os.environ.get('TECNOASIST_BUILD', '')
+    m = _re.fullmatch(r'(\d+\.\d+\.\d+)-tecnoasist\.(\d+)(-test)?', tag)
+    if m:
+        debver = '%s+tecnoasist%s%s' % (m.group(1), m.group(2), '~test' if m.group(3) else '')
+        body = _re.sub(r'^Version: .*$', 'Version: ' + debver, body, count=1, flags=_re.M)
+    open(path, 'w').write(body)
+    print('TecnoAsist control:\n' + body)
+
+
 def retarget_control_to_drm_variant():
     # Rewrite the control file that generate_control_file just produced, instead of parameterizing that
     # function: the stock packaging path stays exactly as upstream wrote it, and everything specific to
@@ -779,6 +800,8 @@ def build_flutter_deb(version, features):
     generate_control_file(version)
     if ships_so:
         retarget_control_to_drm_variant()
+    else:
+        tecnoasist_brand_control()
     system2('cp -a ../res/DEBIAN/* tmpdeb/DEBIAN/')
     md5_file_folder("tmpdeb/")
     system2('dpkg-deb -b tmpdeb rustdesk.deb;')
