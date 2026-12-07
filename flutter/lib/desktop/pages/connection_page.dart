@@ -475,8 +475,8 @@ class _ConnectionPageState extends State<ConnectionPage>
                           enableSuggestions: false,
                           keyboardType: TextInputType.visiblePassword,
                           focusNode: fieldFocusNode,
-                          style: const TextStyle(
-                            fontSize: 20,
+                          style: TextStyle(
+                            fontSize: taCompact(context) ? 18 : 20,
                             fontWeight: FontWeight.w500,
                             letterSpacing: 0.5,
                             height: 1.4,
@@ -490,7 +490,9 @@ class _ConnectionPageState extends State<ConnectionPage>
                               counterText: '',
                               hintText: _idInputFocused.value
                                   ? null
-                                  : translate('Enter Remote ID'),
+                                  : (taCompact(context)
+                                      ? 'ID del equipo'
+                                      : translate('Enter Remote ID')),
                               contentPadding: const EdgeInsets.symmetric(
                                   horizontal: 8, vertical: 13)),
                           controller: fieldTextEditingController,
