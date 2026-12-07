@@ -1969,6 +1969,28 @@ bool isPointInRect(Offset point, Rect rect) {
       point.dy <= rect.bottom;
 }
 
+/// TecnoAsist: tamano inicial de la ventana principal (panel 320 + dos
+/// tarjetas de 300 + margenes), recortado a la pantalla si es pequena.
+Future<void> _taSetFirstRunMainSize() async {
+  double w = 1080, h = 720;
+  try {
+    final screen = await window_size.getCurrentScreen() ??
+        (await window_size.getScreenList()).firstOrNull;
+    if (screen != null) {
+      final scale = screen.scaleFactor > 0 ? screen.scaleFactor : 1.0;
+      // En macOS el visibleFrame ya viene en puntos logicos.
+      final s = isMacOS ? 1.0 : scale;
+      final maxW = screen.visibleFrame.width / s * 0.95;
+      final maxH = screen.visibleFrame.height / s * 0.92;
+      if (maxW > 0 && w > maxW) w = maxW;
+      if (maxH > 0 && h > maxH) h = maxH;
+    }
+  } catch (e) {
+    debugPrint("TecnoAsist: no se pudo leer la pantalla: $e");
+  }
+  await windowManager.setSize(Size(w, h));
+}
+
 /// return null means center
 Future<Offset?> _adjustRestoreMainWindowOffset(
   double? left,
@@ -2059,6 +2081,11 @@ Future<bool> restoreWindowPosition(WindowType type,
     debugPrint("No window position saved, trying to center the window.");
     switch (type) {
       case WindowType.Main:
+        // TecnoAsist: en el primer arranque, ventana con espacio para dos
+        // tarjetas de equipos por fila y el campo del ID completo.
+        if (isDesktop && !bind.isIncomingOnly()) {
+          await _taSetFirstRunMainSize();
+        }
         // Center the main window only if no position is saved (on first run).
         if (isWindows || isLinux) {
           await windowManager.center();
