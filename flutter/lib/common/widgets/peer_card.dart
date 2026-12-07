@@ -10,6 +10,8 @@ import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 
 import '../../common.dart';
+import '../tecnoasist_style.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import '../../common/formatter/id_formatter.dart';
 import '../../models/peer_model.dart';
 import '../../models/platform_model.dart';
@@ -288,108 +290,98 @@ class _PeerCardState extends State<_PeerCard>
     final name = hideUsernameOnCard == true
         ? peer.hostname
         : '${peer.username}${peer.username.isNotEmpty && peer.hostname.isNotEmpty ? '@' : ''}${peer.hostname}';
-    final child = Card(
-      color: Colors.transparent,
-      elevation: 0,
-      margin: EdgeInsets.zero,
-      // to-do: memory leak here, more investigation needed.
-      // Continious rebuilds of `Obx()` will cause memory leak here.
-      // The simple demo does not have this issue.
-      child: Obx(
-        () => Container(
-          foregroundDecoration: deco.value,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(_cardRadius - _borderWidth),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: Container(
-                    // TecnoAsist: fondo con los colores de la marca.
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [Color(0xFF12324A), Color(0xFF0F5C55)],
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(6),
-                                child:
-                                    getPlatformImage(peer.platform, size: 60),
-                              ),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Tooltip(
-                                      message: name,
-                                      waitDuration: const Duration(seconds: 1),
-                                      child: Text(
-                                        name,
-                                        style: const TextStyle(
-                                            color: Colors.white70,
-                                            fontSize: 12),
-                                        textAlign: TextAlign.center,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              if (_showNote(peer))
-                                Row(
-                                  children: [
-                                    Expanded(
-                                        child: Tooltip(
-                                      message: peer.note,
-                                      waitDuration: const Duration(seconds: 1),
-                                      child: Text(
-                                        peer.note,
-                                        style: const TextStyle(
-                                            color: Colors.white38,
-                                            fontSize: 10),
-                                        textAlign: TextAlign.center,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ))
-                                  ],
-                                ),
-                            ],
-                          ).paddingOnly(top: 4.0, left: 4.0, right: 4.0),
-                        ),
-                      ],
-                    ),
-                  ),
+    // TecnoAsist: tarjeta horizontal (icono, nombre, ID, estado y "Conectar").
+    final title = peer.alias.isNotEmpty
+        ? peer.alias
+        : (peer.hostname.isNotEmpty ? peer.hostname : formatID(peer.id));
+    final online = peer.online;
+    final accent = TaColors.accent(context);
+    final child = Obx(
+      () => Container(
+        foregroundDecoration: deco.value,
+        decoration: TaColors.cardDecoration(context, radius: _cardRadius),
+        padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(children: [
+              Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: online
+                      ? accent.withOpacity(0.14)
+                      : TaColors.soft(context),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                Container(
-                  color: Theme.of(context).colorScheme.background,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                          child: Row(children: [
-                        getOnline(8, peer.online),
-                        Expanded(
-                            child: Text(
-                          peer.alias.isEmpty ? formatID(peer.id) : peer.alias,
+                child: _taPlatformIcon(
+                    peer.platform, online ? accent : TaColors.muted(context)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Tooltip(
+                      message: _showNote(peer) ? '$name\n${peer.note}' : name,
+                      waitDuration: const Duration(seconds: 1),
+                      child: Text(title,
+                          maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleSmall,
-                        )),
-                      ]).paddingSymmetric(vertical: 8)),
-                      checkBoxOrActionMoreLandscape(peer, isTile: false),
-                    ],
-                  ).paddingSymmetric(horizontal: 12.0),
-                )
-              ],
-            ),
-          ),
+                          style: const TextStyle(
+                              fontSize: 15, fontWeight: FontWeight.w600)),
+                    ),
+                    const SizedBox(height: 2),
+                    Text('${formatID(peer.id)} · ${_taOsName(peer.platform)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 13, color: TaColors.muted(context))),
+                  ],
+                ),
+              ),
+              checkBoxOrActionMoreLandscape(peer, isTile: false),
+            ]),
+            Row(children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                    color: online
+                        ? TaColors.ok(context)
+                        : TaColors.offline(context),
+                    shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 6),
+              Text(online ? 'En línea' : 'Desconectado',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: online
+                          ? TaColors.ok(context)
+                          : TaColors.muted(context))),
+              const Spacer(),
+              SizedBox(
+                height: 34,
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: Colors.transparent,
+                    foregroundColor: TaColors.accentText(context),
+                    side: BorderSide(color: accent.withOpacity(0.55)),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
+                  ),
+                  onPressed: () => widget.connect(context, peer.id),
+                  child: Text(translate('Connect'),
+                      style: const TextStyle(
+                          fontSize: 13, fontWeight: FontWeight.w600)),
+                ),
+              ).marginOnly(right: 8),
+            ]),
+          ],
         ),
       ),
     );
@@ -405,9 +397,9 @@ class _PeerCardState extends State<_PeerCard>
         child,
         if (_shouldBuildPasswordIcon(peer))
           Positioned(
-            top: 4,
-            left: 12,
-            child: Icon(Icons.key, size: 12, color: Colors.white),
+            top: 6,
+            left: 8,
+            child: Icon(Icons.key, size: 12, color: TaColors.muted(context)),
           ),
         if (colors.isNotEmpty)
           Positioned(
@@ -419,6 +411,31 @@ class _PeerCardState extends State<_PeerCard>
           )
       ]),
     );
+  }
+
+  Widget _taPlatformIcon(String platform, Color color) {
+    if (platform.isEmpty) {
+      return Icon(Icons.desktop_windows_outlined, size: 22, color: color);
+    }
+    String p;
+    if (platform == kPeerPlatformMacOS) {
+      p = 'mac';
+    } else if (platform == kPeerPlatformLinux ||
+        platform == kPeerPlatformAndroid) {
+      p = platform.toLowerCase();
+    } else {
+      p = 'win';
+    }
+    return SvgPicture.asset('assets/$p.svg',
+        width: 22,
+        height: 22,
+        colorFilter: ColorFilter.mode(color, BlendMode.srcIn));
+  }
+
+  String _taOsName(String platform) {
+    if (platform.isEmpty) return 'Equipo';
+    if (platform == kPeerPlatformMacOS) return 'macOS';
+    return platform;
   }
 
   List _frontN<T>(List list, int n) {

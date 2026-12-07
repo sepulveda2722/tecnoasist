@@ -5,7 +5,6 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_hbb/common/widgets/connection_page_title.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/widgets/popup_menu.dart';
 import 'package:flutter_hbb/models/state_model.dart';
@@ -15,6 +14,7 @@ import 'package:window_manager/window_manager.dart';
 import 'package:flutter_hbb/models/peer_model.dart';
 
 import '../../common.dart';
+import '../../common/tecnoasist_style.dart';
 import '../../common/formatter/id_formatter.dart';
 import '../../common/widgets/peer_tab_page.dart';
 import '../../common/widgets/autocomplete.dart';
@@ -309,16 +309,30 @@ class _ConnectionPageState extends State<ConnectionPage>
         Expanded(
             child: Column(
           children: [
-            Row(
-              children: [
-                Flexible(child: _buildRemoteIDTextField(context)),
-              ],
-            ).marginOnly(top: 22),
-            SizedBox(height: 12),
-            Divider().paddingOnly(right: 12),
-            Expanded(child: PeerTabPage()),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 960),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Conectar a otro equipo',
+                      style: TextStyle(
+                          fontFamily: TaColors.display,
+                          fontSize: 28,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.4)),
+                  const SizedBox(height: 6),
+                  Text('Escribe el ID que te dio la persona que necesita ayuda.',
+                      style: TextStyle(
+                          fontSize: 14, color: TaColors.muted(context))),
+                  const SizedBox(height: 20),
+                  _buildRemoteIDTextField(context),
+                ],
+              ),
+            ).paddingOnly(top: 32, right: 36),
+            const SizedBox(height: 24),
+            Expanded(child: PeerTabPage().paddingOnly(right: 24)),
           ],
-        ).paddingOnly(left: 12.0)),
+        ).paddingOnly(left: 36.0)),
         if (!isOutgoingOnly) const Divider(height: 1),
         if (!isOutgoingOnly) OnlineStatusWidget()
       ],
@@ -376,25 +390,26 @@ class _ConnectionPageState extends State<ConnectionPage>
   /// UI for the remote ID TextField.
   /// Search for a peer.
   Widget _buildRemoteIDTextField(BuildContext context) {
-    var w = Container(
-      width: 520,
-      padding: const EdgeInsets.fromLTRB(24, 24, 24, 22),
-      decoration: BoxDecoration(
-          color: Theme.of(context).brightness == Brightness.dark
-              ? const Color(0xFF152238)
-              : Colors.white,
-          borderRadius: const BorderRadius.all(Radius.circular(16)),
-          border: Border.all(
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? const Color(0xFF25365A)
-                  : const Color(0xFFDDE4EE))),
-      child: Ink(
-        child: Column(
+    final taAccent = TaColors.accent(context);
+    var w = Column(
           children: [
-            getConnectionPageTitle(context, false).marginOnly(bottom: 15),
             Row(
               children: [
                 Expanded(
+                    child: Container(
+                  height: 60,
+                  padding: const EdgeInsets.only(left: 18, right: 6),
+                  decoration: BoxDecoration(
+                    color: TaColors.card(context),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                        color: taAccent.withOpacity(0.55), width: 1.5),
+                  ),
+                  child: Row(children: [
+                    Icon(Icons.desktop_windows_outlined,
+                        size: 22, color: taAccent),
+                    const SizedBox(width: 6),
+                    Expanded(
                     child: RawAutocomplete<Peer>(
                   optionsBuilder: (TextEditingValue textEditingValue) {
                     if (textEditingValue.text == '') {
@@ -459,8 +474,9 @@ class _ConnectionPageState extends State<ConnectionPage>
                           keyboardType: TextInputType.visiblePassword,
                           focusNode: fieldFocusNode,
                           style: const TextStyle(
-                            fontFamily: 'WorkSans',
-                            fontSize: 24,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w500,
+                            letterSpacing: 0.5,
                             height: 1.4,
                           ),
                           maxLines: 1,
@@ -468,12 +484,13 @@ class _ConnectionPageState extends State<ConnectionPage>
                               Theme.of(context).textTheme.titleLarge?.color,
                           decoration: InputDecoration(
                               filled: false,
+                              border: InputBorder.none,
                               counterText: '',
                               hintText: _idInputFocused.value
                                   ? null
                                   : translate('Enter Remote ID'),
                               contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 15, vertical: 13)),
+                                  horizontal: 8, vertical: 13)),
                           controller: fieldTextEditingController,
                           inputFormatters: [IDTextInputFormatter()],
                           onChanged: (v) {
@@ -552,46 +569,61 @@ class _ConnectionPageState extends State<ConnectionPage>
                     );
                   },
                 )),
-              ],
-            ),
-            Padding(
-              padding: const EdgeInsets.only(top: 13.0),
-              child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                  ]),
+                )),
+                const SizedBox(width: 12),
                 SizedBox(
-                  height: 44.0,
+                  height: 60.0,
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(horizontal: 28),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12)),
+                          borderRadius: BorderRadius.circular(14)),
                     ),
                     onPressed: () {
                       onConnect();
                     },
-                    child: Text(translate("Connect"),
-                        style: const TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.w700)),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Text(translate("Connect"),
+                          style: const TextStyle(
+                              fontSize: 16, fontWeight: FontWeight.w700)),
+                      const SizedBox(width: 10),
+                      const Icon(Icons.arrow_forward_rounded, size: 20),
+                    ]),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 12),
+                taSquareButton(context, Icons.drive_folder_upload_outlined,
+                    translate('Transfer file'),
+                    () => onConnect(isFileTransfer: true),
+                    size: 60),
+                const SizedBox(width: 12),
                 Container(
-                  height: 44.0,
-                  width: 44.0,
+                  height: 60.0,
+                  width: 60.0,
                   decoration: BoxDecoration(
-                    border: Border.all(color: Theme.of(context).dividerColor),
-                    borderRadius: BorderRadius.circular(12),
+                    color: TaColors.card(context),
+                    border: Border.all(color: TaColors.line(context)),
+                    borderRadius: BorderRadius.circular(14),
                   ),
                   child: Center(
                     child: StatefulBuilder(
                       builder: (context, setState) {
                         var offset = Offset(0, 0);
                         return Obx(() => InkWell(
-                              child: _menuOpen.value
-                                  ? Transform.rotate(
-                                      angle: pi,
-                                      child: Icon(IconFont.more, size: 18),
-                                    )
-                                  : Icon(IconFont.more, size: 18),
+                              borderRadius: BorderRadius.circular(14),
+                              child: SizedBox(
+                                width: 58,
+                                height: 58,
+                                child: Center(
+                                  child: _menuOpen.value
+                                      ? Transform.rotate(
+                                          angle: pi,
+                                          child: Icon(IconFont.more, size: 18),
+                                        )
+                                      : Icon(IconFont.more, size: 18),
+                                ),
+                              ),
                               onTapDown: (e) {
                                 offset = e.globalPosition;
                               },
@@ -665,13 +697,10 @@ class _ConnectionPageState extends State<ConnectionPage>
                     ),
                   ),
                 ),
-              ]),
+              ],
             ),
           ],
-        ),
-      ),
-    );
-    return Container(
-        constraints: const BoxConstraints(maxWidth: 600), child: w);
+        );
+    return w;
   }
 }

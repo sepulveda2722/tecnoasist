@@ -24,6 +24,7 @@ import 'package:pull_down_button/pull_down_button.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
 import '../../common.dart';
+import '../tecnoasist_style.dart';
 import '../../models/platform_model.dart';
 
 class PeerTabPage extends StatefulWidget {
@@ -111,7 +112,7 @@ class _PeerTabPageState extends State<PeerTabPage>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Obx(() => SizedBox(
-              height: 32,
+              height: stateGlobal.isPortrait.isTrue ? 32 : 44,
               child: Container(
                 padding: stateGlobal.isPortrait.isTrue
                     ? EdgeInsets.symmetric(horizontal: 2)
@@ -135,10 +136,58 @@ class _PeerTabPageState extends State<PeerTabPage>
     );
   }
 
+  // TecnoAsist: en escritorio las pestanas son botones con texto (Recientes,
+  // Favoritos, En mi red) sobre un fondo suave, como en el diseno propio.
+  static const _taTabLabels = ['Recientes', 'Favoritos', 'En mi red'];
+
+  bool get _taPills =>
+      (isDesktop || isWebDesktop) && !stateGlobal.isPortrait.isTrue;
+
+  Widget _taTabPill(BuildContext context, PeerTabModel model, int t,
+      bool selected, bool hover) {
+    final text = t < _taTabLabels.length
+        ? _taTabLabels[t]
+        : model.tabTooltip(t);
+    final textColor = Theme.of(context).textTheme.titleLarge?.color;
+    return Container(
+      height: 36,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: selected
+            ? TaColors.card(context)
+            : (hover ? TaColors.card(context).withOpacity(0.5) : null),
+        borderRadius: BorderRadius.circular(9),
+      ),
+      child: Text(text,
+          style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: selected ? textColor : TaColors.muted(context))),
+    );
+  }
+
   Widget _createSwitchBar(BuildContext context) {
+    if (_taPills) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+              color: TaColors.soft(context),
+              borderRadius: BorderRadius.circular(12)),
+          child: _taSwitchBar(context),
+        ),
+      );
+    }
+    return _taSwitchBar(context);
+  }
+
+  Widget _taSwitchBar(BuildContext context) {
     final model = Provider.of<PeerTabModel>(context);
     var counter = -1;
     return ReorderableListView(
+        shrinkWrap: _taPills,
         buildDefaultDragHandles: false,
         onReorder: model.reorder,
         scrollDirection: Axis.horizontal,
@@ -166,13 +215,17 @@ class _PeerTabPageState extends State<PeerTabPage>
                     message: model.tabTooltip(t),
                     onTriggered: isMobile ? mobileShowTabVisibilityMenu : null,
                     child: InkWell(
-                      child: Container(
-                        decoration: (hover.value
-                            ? (selected ? decoBorder : deco)
-                            : (selected ? decoBorder : null)),
-                        child: Icon(model.tabIcon(t), color: color)
-                            .paddingSymmetric(horizontal: 4),
-                      ).paddingSymmetric(horizontal: 4),
+                      borderRadius: BorderRadius.circular(9),
+                      child: _taPills
+                          ? _taTabPill(context, model, t, selected, hover.value)
+                              .paddingOnly(right: 2)
+                          : Container(
+                              decoration: (hover.value
+                                  ? (selected ? decoBorder : deco)
+                                  : (selected ? decoBorder : null)),
+                              child: Icon(model.tabIcon(t), color: color)
+                                  .paddingSymmetric(horizontal: 4),
+                            ).paddingSymmetric(horizontal: 4),
                       onTap: isOptionFixed(kOptionPeerTabIndex)
                           ? null
                           : () async {
@@ -692,11 +745,14 @@ class PeerSearchBar extends StatefulWidget {
 }
 
 class _PeerSearchBarState extends State<PeerSearchBar> {
+  // TecnoAsist: en escritorio el buscador queda siempre a la vista.
+  bool get _taFixed =>
+      (isDesktop || isWebDesktop) && !stateGlobal.isPortrait.isTrue;
   var drawer = false;
 
   @override
   Widget build(BuildContext context) {
-    return drawer
+    return (drawer || _taFixed)
         ? _buildSearchBar()
         : _hoverAction(
             context: context,
@@ -723,11 +779,14 @@ class _PeerSearchBarState extends State<PeerSearchBar> {
           extentOffset: peerSearchTextController.value.text.length);
     });
     return Obx(() => Container(
-          width: stateGlobal.isPortrait.isTrue ? 120 : 140,
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.background,
-            borderRadius: BorderRadius.circular(6),
-          ),
+          width: stateGlobal.isPortrait.isTrue ? 120 : (_taFixed ? 240 : 140),
+          height: _taFixed ? 40 : null,
+          decoration: _taFixed
+              ? TaColors.cardDecoration(context, radius: 10)
+              : BoxDecoration(
+                  color: Theme.of(context).colorScheme.background,
+                  borderRadius: BorderRadius.circular(6),
+                ),
           child: Row(
             children: [
               Expanded(
@@ -739,7 +798,7 @@ class _PeerSearchBarState extends State<PeerSearchBar> {
                     ).marginSymmetric(horizontal: 4),
                     Expanded(
                       child: TextField(
-                        autofocus: true,
+                        autofocus: !_taFixed,
                         controller: peerSearchTextController,
                         onChanged: (searchText) {
                           peerSearchText.value = searchText;
@@ -759,7 +818,11 @@ class _PeerSearchBarState extends State<PeerSearchBar> {
                           contentPadding:
                               const EdgeInsets.symmetric(vertical: 6),
                           hintText:
-                              focused.value ? null : translate("Search ID"),
+                              focused.value
+                                  ? null
+                                  : (_taFixed
+                                      ? 'Buscar equipo'
+                                      : translate("Search ID")),
                           hintStyle: TextStyle(
                               fontSize: 14, color: Theme.of(context).hintColor),
                           border: InputBorder.none,

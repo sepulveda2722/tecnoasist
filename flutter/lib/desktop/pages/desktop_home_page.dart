@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/common/widgets/animated_rotation_widget.dart';
 import 'package:flutter_hbb/common/widgets/custom_password.dart';
+import 'package:flutter_hbb/common/tecnoasist_style.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/pages/connection_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart';
@@ -91,15 +92,11 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       ),
       if (isOutgoingOnly) buildTip(context),
       if (!isOutgoingOnly)
-        _taDeviceCard(context, [
-          buildIDBoard(context),
-          buildPasswordBoard(context),
-          ChangeNotifierProvider.value(
-              value: gFFI.serverModel,
-              child: Consumer<ServerModel>(
-                  builder: (context, model, child) =>
-                      buildTecnoAsistCard(context))),
-        ]),
+        ChangeNotifierProvider.value(
+            value: gFFI.serverModel,
+            child: Consumer<ServerModel>(
+                builder: (context, model, child) =>
+                    _taDeviceCard(context, model))),
       FutureBuilder<Widget>(
         future: Future.value(
             Obx(() => buildHelpCards(stateGlobal.updateUrl.value))),
@@ -137,7 +134,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     return ChangeNotifierProvider.value(
       value: gFFI.serverModel,
       child: Container(
-        width: isIncomingOnly ? 280.0 : 290.0,
+        width: isIncomingOnly ? 280.0 : 320.0,
         color: Theme.of(context).colorScheme.background,
         child: Stack(
           children: [
@@ -197,15 +194,19 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   buildIDBoard(BuildContext context) {
     final model = gFFI.serverModel;
     return Container(
-      margin: const EdgeInsets.only(left: 0, right: 0),
-      height: 72,
+      margin: const EdgeInsets.only(left: 20, right: 11),
+      height: 57,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.baseline,
         textBaseline: TextBaseline.alphabetic,
         children: [
+          Container(
+            width: 2,
+            decoration: const BoxDecoration(color: MyTheme.accent),
+          ).marginOnly(top: 5),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.only(left: 4),
+              padding: const EdgeInsets.only(left: 7),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -241,13 +242,10 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                         readOnly: true,
                         decoration: InputDecoration(
                           border: InputBorder.none,
-                          filled: false,
-                          contentPadding: EdgeInsets.only(top: 6, bottom: 6),
+                          contentPadding: EdgeInsets.only(top: 10, bottom: 10),
                         ),
                         style: TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 0.5,
+                          fontSize: 22,
                         ),
                       ).workaroundFreezeLinuxMint(),
                     ),
@@ -324,7 +322,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         bind.mainGetOptionSync(key: 'tecnoasist-device-password');
     if (password.isEmpty) return const SizedBox.shrink();
     return Container(
-      margin: const EdgeInsets.only(left: 4, right: 4, bottom: 12),
+      margin: const EdgeInsets.only(left: 20, right: 16, bottom: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -366,58 +364,216 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     );
   }
 
-  // TecnoAsist: tarjeta "Tu equipo" que agrupa ID, contrasenas y "Enviar a mi tecnico".
-  Widget _taDeviceCard(BuildContext context, List<Widget> children) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final muted =
-        Theme.of(context).textTheme.titleLarge?.color?.withOpacity(0.6);
+  // ---- TecnoAsist: tarjeta "Tu equipo" (diseno propio de TecnoPC-CS) ----
+  final RxBool _taShowPwd = false.obs;
+
+  Widget _taStatusPill(BuildContext context, SvcStatus status) {
+    final Color color;
+    final String text;
+    if (status == SvcStatus.ready) {
+      color = TaColors.ok(context);
+      text = 'Listo';
+    } else if (status == SvcStatus.connecting) {
+      color = Colors.orange;
+      text = 'Conectando';
+    } else {
+      color = Colors.redAccent;
+      text = 'Sin conexión';
+    }
     return Container(
-      margin: const EdgeInsets.fromLTRB(14, 14, 14, 8),
-      padding: const EdgeInsets.fromLTRB(14, 14, 10, 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF152238) : Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-            color: isDark ? const Color(0xFF25365A) : const Color(0xFFDDE4EE)),
-      ),
+          color: color.withOpacity(0.12),
+          borderRadius: BorderRadius.circular(999)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        const SizedBox(width: 6),
+        Text(text,
+            style: TextStyle(
+                fontSize: 12, fontWeight: FontWeight.w500, color: color)),
+      ]),
+    );
+  }
+
+  Widget _taDeviceCard(BuildContext context, ServerModel model) {
+    final muted = TaColors.muted(context);
+    final password =
+        bind.mainGetOptionSync(key: 'tecnoasist-device-password');
+    final showOneTime = model.approveMode != 'click' &&
+        model.verificationMethod != kUsePermanentPassword;
+    Widget label(String s) =>
+        Text(s, style: TextStyle(fontSize: 12, color: muted));
+    Widget divider() => Container(
+        height: 1,
+        color: TaColors.line(context),
+        margin: const EdgeInsets.symmetric(vertical: 14));
+    return Container(
+      margin: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+      decoration: TaColors.cardDecoration(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('TU EQUIPO',
-                  style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.6,
-                      color: muted))
-              .marginOnly(left: 4, bottom: 2),
-          ...children,
+          Row(children: [
+            Text('TU EQUIPO',
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.6,
+                    color: muted)),
+            const Spacer(),
+            Obx(() => _taStatusPill(context, stateGlobal.svcStatus.value)),
+          ]),
+          const SizedBox(height: 12),
+          Row(children: [
+            label(translate('ID')),
+            const Spacer(),
+            buildPopupMenu(context),
+          ]),
+          Row(children: [
+            Expanded(
+              child: ValueListenableBuilder<TextEditingValue>(
+                valueListenable: model.serverId,
+                builder: (context, value, _) => FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(value.text,
+                      style: const TextStyle(
+                          fontFamily: TaColors.display,
+                          fontSize: 30,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 1)),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            taSquareButton(context, Icons.copy_rounded, 'Copiar ID', () {
+              Clipboard.setData(ClipboardData(text: model.serverId.text));
+              showToast(translate('Copied'));
+            }),
+          ]),
+          if (password.isNotEmpty) ...[
+            divider(),
+            label('Contraseña'),
+            const SizedBox(height: 4),
+            Row(children: [
+              Expanded(
+                child: Obx(() => Text(
+                    _taShowPwd.value ? password : '••••••••',
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontFamily: TaColors.display,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 1.5))),
+              ),
+              const SizedBox(width: 8),
+              Obx(() => taSquareButton(
+                  context,
+                  _taShowPwd.value
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                  _taShowPwd.value ? 'Ocultar contraseña' : 'Mostrar contraseña',
+                  () => _taShowPwd.value = !_taShowPwd.value)),
+              const SizedBox(width: 6),
+              taSquareButton(context, Icons.copy_rounded, 'Copiar contraseña',
+                  () {
+                Clipboard.setData(ClipboardData(text: password));
+                showToast(translate('Copied'));
+              }),
+            ]),
+          ],
+          if (showOneTime || password.isEmpty) ...[
+            divider(),
+            label(translate('One-time Password')),
+            const SizedBox(height: 4),
+            Row(children: [
+              Expanded(
+                child: ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: model.serverPasswd,
+                  builder: (context, value, _) => Text(value.text,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontFamily: TaColors.display,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 1)),
+                ),
+              ),
+              if (showOneTime) ...[
+                const SizedBox(width: 8),
+                taSquareButton(context, Icons.refresh,
+                    translate('Refresh Password'),
+                    () => bind.mainUpdateTemporaryPassword()),
+              ],
+              if (!bind.isDisableSettings()) ...[
+                const SizedBox(width: 6),
+                taSquareButton(context, Icons.edit_outlined,
+                    translate('Change Password'),
+                    () => DesktopSettingPage.switch2page(SettingsTabKey.safety)),
+              ],
+            ]),
+          ],
+          if (password.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: ElevatedButton.icon(
+                icon: const Icon(Icons.support_agent, size: 20),
+                label: const Text('Enviar a mi técnico',
+                    style:
+                        TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF00C878),
+                    foregroundColor: const Color(0xFF04261A),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12))),
+                onPressed: () => _taSendToTechnician(
+                    model.serverId.text.replaceAll(' ', ''), password),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text('Envía tu ID y contraseña por WhatsApp para que te atiendan.',
+                style: TextStyle(fontSize: 12, height: 1.5, color: muted)),
+          ],
         ],
       ),
     );
   }
 
-  // TecnoAsist: accesos fijos abajo del panel izquierdo.
   Widget _taBottomLinks(BuildContext context) {
-    final style = TextButton.styleFrom(
-        foregroundColor:
-            Theme.of(context).textTheme.titleLarge?.color?.withOpacity(0.75),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12));
+    Widget link(IconData icon, String text, VoidCallback onTap) => InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: onTap,
+          child: Container(
+            height: 44,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(children: [
+              Icon(icon, size: 18, color: TaColors.muted(context)),
+              const SizedBox(width: 12),
+              Text(text, style: const TextStyle(fontSize: 14)),
+            ]),
+          ),
+        );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-      child: Row(children: [
-        if (!bind.isDisableSettings())
-          TextButton.icon(
-              style: style,
-              onPressed: DesktopTabPage.onAddSetting,
-              icon: const Icon(Icons.settings_outlined, size: 18),
-              label: Text(translate('Settings'))),
-        TextButton.icon(
-            style: style,
-            onPressed: () => launchUrl(Uri.parse('https://tecnopccs.com'),
-                mode: LaunchMode.externalApplication),
-            icon: const Icon(Icons.help_outline, size: 18),
-            label: const Text('Ayuda')),
-      ]),
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!bind.isDisableSettings())
+            link(Icons.settings_outlined, translate('Settings'),
+                () => DesktopTabPage.onAddSetting()),
+          link(
+              Icons.help_outline,
+              'Ayuda · tecnopccs.com',
+              () => launchUrl(Uri.parse('https://tecnopccs.com'),
+                  mode: LaunchMode.externalApplication)),
+        ],
+      ),
     );
   }
 
@@ -438,14 +594,19 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     final showOneTime = model.approveMode != 'click' &&
         model.verificationMethod != kUsePermanentPassword;
     return Container(
-      margin: EdgeInsets.only(left: 0, right: 0, top: 6, bottom: 10),
+      margin: EdgeInsets.only(left: 20.0, right: 16, top: 13, bottom: 13),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.baseline,
         textBaseline: TextBaseline.alphabetic,
         children: [
+          Container(
+            width: 2,
+            height: 52,
+            decoration: BoxDecoration(color: MyTheme.accent),
+          ),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.only(left: 4),
+              padding: const EdgeInsets.only(left: 7),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -471,7 +632,6 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                             readOnly: true,
                             decoration: InputDecoration(
                               border: InputBorder.none,
-                              filled: false,
                               contentPadding:
                                   EdgeInsets.only(top: 14, bottom: 10),
                             ),
