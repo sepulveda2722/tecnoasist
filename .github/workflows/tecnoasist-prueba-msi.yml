@@ -1,0 +1,100 @@
+name: TecnoAsist - Prueba del instalador Windows
+
+# Instala en un Windows limpio los instaladores publicados en la web y reporta
+# el resultado (registro de msiexec, servicio, programas instalados).
+on:
+  push:
+    branches: [prueba-msi]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prueba:
+    runs-on: windows-2022
+    steps:
+      - name: Descargar instaladores publicados
+        shell: pwsh
+        run: |
+          $B = 'https://descargas.tecnopccs.com/d/f0edc95f13edeab24328f425'
+          Invoke-WebRequest "$B/TecnoAsist-ultima.msi" -OutFile ta.msi
+          Invoke-WebRequest "$B/TecnoAsist-ultima.exe" -OutFile ta.exe
+          Get-Item ta.msi, ta.exe | Select-Object Name, Length | Format-Table
+          Get-FileHash ta.msi, ta.exe | Format-Table Algorithm, Hash
+          Get-AuthenticodeSignature ta.msi | Select-Object Status, StatusMessage | Format-List
+
+      - name: Propiedades del MSI
+        shell: pwsh
+        run: |
+          $wi = New-Object -ComObject WindowsInstaller.Installer
+          $db = $wi.GetType().InvokeMember('OpenDatabase', 'InvokeMethod', $null, $wi, @((Resolve-Path ta.msi).Path, 0))
+          $v = $db.GetType().InvokeMember('OpenView', 'InvokeMethod', $null, $db, @('SELECT Property, Value FROM Property'))
+          $v.GetType().InvokeMember('Execute', 'InvokeMethod', $null, $v, $null) | Out-Null
+          while ($r = $v.GetType().InvokeMember('Fetch', 'InvokeMethod', $null, $v, $null)) {
+            $p = $r.GetType().InvokeMember('StringData', 'GetProperty', $null, $r, 1)
+            $val = $r.GetType().InvokeMember('StringData', 'GetProperty', $null, $r, 2)
+            if ($p -match 'Product|Manufacturer|Upgrade|ALLUSERS|ARP|INSTALL') { "$p = $val" }
+          }
+
+      - name: Script de estado
+        shell: pwsh
+        run: |
+          @'
+          param($t)
+          "================ $t ================"
+          "--- Programas instalados ---"
+          Get-ChildItem HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall, HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall -ErrorAction SilentlyContinue | Get-ItemProperty | Where-Object { $_.DisplayName -match 'tecno|rust' } | Select-Object DisplayName, DisplayVersion, Publisher, InstallLocation, PSChildName | Format-List | Out-String
+          "--- Servicios ---"
+          Get-Service | Where-Object { $_.Name -match 'tecno|rust' -or $_.DisplayName -match 'tecno|rust' } | Select-Object Name, DisplayName, Status, StartType | Format-Table | Out-String
+          "--- Procesos ---"
+          Get-Process | Where-Object { $_.Name -match 'tecno|rust' } | Select-Object Name, Id, Path | Format-Table | Out-String
+          "--- Carpetas ---"
+          Get-ChildItem 'C:\Program Files', 'C:\Program Files (x86)' -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'tecno|rust' } | ForEach-Object { $_.FullName; Get-ChildItem $_.FullName | Select-Object -First 15 Name | Format-Table -HideTableHeaders | Out-String }
+          "--- Accesos directos ---"
+          Get-ChildItem "$env:ProgramData\Microsoft\Windows\Start Menu\Programs", 'C:\Users\Public\Desktop' -Recurse -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'tecno|rust' } | ForEach-Object { $_.FullName }
+          '@ | Set-Content estado.ps1
+          ./estado.ps1 'Antes de instalar'
+
+      - name: "A) Instalar el MSI en un Windows limpio"
+        shell: pwsh
+        run: |
+          $p = Start-Process msiexec -ArgumentList '/i', 'ta.msi', '/qn', '/l*v', 'msi-A.log' -Wait -PassThru
+          "msiexec termino con codigo: $($p.ExitCode)"
+          Start-Sleep 30
+          ./estado.ps1 'Despues de instalar MSI'
+          "--- Errores en el registro de msiexec ---"
+          Select-String -Path msi-A.log -Pattern 'Return value 3', 'Error \d{4}', 'failed', 'CustomAction .* returned actual error' | Select-Object -First 40 | ForEach-Object { $_.Line }
+          "--- Menciones de RustDesk en el registro ---"
+          (Select-String -Path msi-A.log -Pattern 'RustDesk').Count
+        continue-on-error: true
+
+      - name: "A2) Desinstalar el MSI"
+        shell: pwsh
+        run: |
+          $p = Start-Process msiexec -ArgumentList '/x', 'ta.msi', '/qn', '/l*v', 'msi-A-uninstall.log' -Wait -PassThru
+          "desinstalacion: codigo $($p.ExitCode)"
+          Start-Sleep 15
+          ./estado.ps1 'Despues de desinstalar MSI'
+        continue-on-error: true
+
+      - name: "B) Instalar con el .exe y luego el MSI encima (clientes actuales)"
+        shell: pwsh
+        run: |
+          $p = Start-Process .\ta.exe -ArgumentList '--silent-install' -PassThru
+          Start-Sleep 90
+          ./estado.ps1 'Despues de instalar con el .exe'
+          $p = Start-Process msiexec -ArgumentList '/i', 'ta.msi', '/qn', '/l*v', 'msi-B.log' -Wait -PassThru
+          "msiexec sobre instalacion .exe termino con codigo: $($p.ExitCode)"
+          Start-Sleep 30
+          ./estado.ps1 'Despues de instalar MSI encima del .exe'
+          Select-String -Path msi-B.log -Pattern 'Return value 3', 'Error \d{4}', 'CustomAction .* returned actual error' | Select-Object -First 40 | ForEach-Object { $_.Line }
+        continue-on-error: true
+
+      - name: Guardar registros
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: registros-msi
+          path: |
+            *.log
