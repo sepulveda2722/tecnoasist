@@ -69,27 +69,24 @@ jobs:
           (Select-String -Path msi-A.log -Pattern 'RustDesk').Count
         continue-on-error: true
 
-      - name: "A2) Desinstalar el MSI"
+      - name: "A3) Configuracion inicial de TecnoAsist tras instalar el MSI"
         shell: pwsh
         run: |
-          $p = Start-Process msiexec -ArgumentList '/x', 'ta.msi', '/qn', '/l*v', 'msi-A-uninstall.log' -Wait -PassThru
-          "desinstalacion: codigo $($p.ExitCode)"
-          Start-Sleep 15
-          ./estado.ps1 'Despues de desinstalar MSI'
-        continue-on-error: true
-
-      - name: "B) Instalar con el .exe y luego el MSI encima (clientes actuales)"
-        shell: pwsh
-        run: |
-          $p = Start-Process .\ta.exe -ArgumentList '--silent-install' -PassThru
-          Start-Sleep 90
-          ./estado.ps1 'Despues de instalar con el .exe'
-          $p = Start-Process msiexec -ArgumentList '/i', 'ta.msi', '/qn', '/l*v', 'msi-B.log' -Wait -PassThru
-          "msiexec sobre instalacion .exe termino con codigo: $($p.ExitCode)"
-          Start-Sleep 30
-          ./estado.ps1 'Despues de instalar MSI encima del .exe'
-          Select-String -Path msi-B.log -Pattern 'Return value 3', 'Error \d{4}', 'CustomAction .* returned actual error' | Select-Object -First 40 | ForEach-Object { $_.Line }
-        continue-on-error: true
+          Start-Sleep 60
+          $roots = 'C:\Windows\ServiceProfiles', 'C:\Windows\System32\config\systemprofile', 'C:\Users'
+          "--- Archivos de configuracion encontrados ---"
+          $cfg = Get-ChildItem $roots -Recurse -Force -ErrorAction SilentlyContinue -Include 'TecnoAsist*.toml', 'RustDesk*.toml'
+          foreach ($f in $cfg) {
+            $t = Get-Content $f.FullName -Raw -ErrorAction SilentlyContinue
+            "{0}  device-password={1}  verification={2}  approve={3}" -f $f.FullName, ($t -match 'tecnoasist-device-password'), ([regex]::Match($t, "verification-method = '([^']*)'").Groups[1].Value), ([regex]::Match($t, "approve-mode = '([^']*)'").Groups[1].Value)
+          }
+          "--- Lineas de TecnoAsist en los registros ---"
+          Get-ChildItem $roots -Recurse -Force -ErrorAction SilentlyContinue -Filter '*.log' | Where-Object { $_.FullName -match 'TecnoAsist|RustDesk' } | ForEach-Object {
+            $l = Select-String -Path $_.FullName -Pattern 'TecnoAsist:|permanent|is_server|Failed to start ipc' -ErrorAction SilentlyContinue | Select-Object -First 15
+            if ($l) { "## " + $_.FullName; $l | ForEach-Object { $_.Line } }
+          }
+          "--- Procesos con linea de comandos ---"
+          Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'tecno|rust' } | Select-Object ProcessId, CommandLine | Format-Table -Wrap | Out-String
 
       - name: Guardar registros
         if: always()
