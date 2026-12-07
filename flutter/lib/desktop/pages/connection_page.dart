@@ -314,10 +314,10 @@ class _ConnectionPageState extends State<ConnectionPage>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Conectar a otro equipo',
+                  Text('Conectar a otro equipo',
                       style: TextStyle(
                           fontFamily: TaColors.display,
-                          fontSize: 28,
+                          fontSize: taCompact(context) ? 23 : 28,
                           fontWeight: FontWeight.w700,
                           letterSpacing: -0.4)),
                   const SizedBox(height: 6),
@@ -328,11 +328,13 @@ class _ConnectionPageState extends State<ConnectionPage>
                   _buildRemoteIDTextField(context),
                 ],
               ),
-            ).paddingOnly(top: 32, right: 36),
+            ).paddingOnly(
+                top: taCompact(context) ? 20 : 32,
+                right: taPagePadding(context)),
             const SizedBox(height: 24),
             Expanded(child: PeerTabPage().paddingOnly(right: 24)),
           ],
-        ).paddingOnly(left: 36.0)),
+        ).paddingOnly(left: taPagePadding(context))),
         if (!isOutgoingOnly) const Divider(height: 1),
         if (!isOutgoingOnly) OnlineStatusWidget()
       ],
@@ -576,18 +578,22 @@ class _ConnectionPageState extends State<ConnectionPage>
                   height: 60.0,
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 28),
+                      padding: EdgeInsets.symmetric(
+                          horizontal: taCompact(context) ? 18 : 28),
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14)),
                     ),
                     onPressed: () {
                       onConnect();
                     },
+                    // En modo compacto solo la flecha, para dejar espacio al ID.
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Text(translate("Connect"),
-                          style: const TextStyle(
-                              fontSize: 16, fontWeight: FontWeight.w700)),
-                      const SizedBox(width: 10),
+                      if (!taCompact(context)) ...[
+                        Text(translate("Connect"),
+                            style: const TextStyle(
+                                fontSize: 16, fontWeight: FontWeight.w700)),
+                        const SizedBox(width: 10),
+                      ],
                       const Icon(Icons.arrow_forward_rounded, size: 20),
                     ]),
                   ),

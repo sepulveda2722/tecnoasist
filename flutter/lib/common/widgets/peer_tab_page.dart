@@ -149,9 +149,10 @@ class _PeerTabPageState extends State<PeerTabPage>
         ? _taTabLabels[t]
         : model.tabTooltip(t);
     final textColor = Theme.of(context).textTheme.titleLarge?.color;
+    final compact = taCompact(context);
     return Container(
       height: 36,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: EdgeInsets.symmetric(horizontal: compact ? 9 : 12),
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: selected
@@ -159,11 +160,15 @@ class _PeerTabPageState extends State<PeerTabPage>
             : (hover ? TaColors.card(context).withOpacity(0.5) : null),
         borderRadius: BorderRadius.circular(9),
       ),
-      child: Text(text,
-          style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: selected ? textColor : TaColors.muted(context))),
+      // En modo compacto solo el icono (el nombre queda en el tooltip).
+      child: compact
+          ? Icon(model.tabIcon(t),
+              size: 20, color: selected ? textColor : TaColors.muted(context))
+          : Text(text,
+              style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: selected ? textColor : TaColors.muted(context))),
     );
   }
 
@@ -752,8 +757,15 @@ class _PeerSearchBarState extends State<PeerSearchBar> {
 
   // Se achica en ventanas angostas para no tapar las pestanas.
   double _taSearchWidth(BuildContext context) {
-    final w = MediaQuery.of(context).size.width - 320 - 60 - 330 - 110;
-    return w.clamp(140.0, 240.0);
+    // ventana - panel izquierdo - margenes - pestanas - botones de la derecha
+    final content = MediaQuery.of(context).size.width -
+        taLeftPaneWidth(context) -
+        taPagePadding(context) -
+        24 -
+        12;
+    final tabs = taCompact(context) ? 3 * 40.0 + 8 : 330.0;
+    final w = content - tabs - 110 - 13;
+    return w.clamp(120.0, 240.0);
   }
 
   @override

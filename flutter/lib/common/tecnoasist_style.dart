@@ -58,3 +58,16 @@ Widget taSquareButton(BuildContext context, IconData icon, String tooltip,
     ),
   );
 }
+
+/// Modo compacto para ventanas o pantallas pequenas.
+bool taCompact(BuildContext context) => MediaQuery.of(context).size.width < 1000;
+
+/// Ancho del panel izquierdo (tarjeta "Tu equipo").
+double taLeftPaneWidth(BuildContext context) =>
+    taCompact(context) ? 280.0 : 320.0;
+
+/// Margen lateral de la pagina de conexion.
+double taPagePadding(BuildContext context) => taCompact(context) ? 20.0 : 36.0;
+
+/// Tamano minimo de la ventana principal: la interfaz no se corta por debajo.
+const Size kTaMinMainWindowSize = Size(720, 500);

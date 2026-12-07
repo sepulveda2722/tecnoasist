@@ -24,6 +24,7 @@ import 'package:provider/provider.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'common.dart';
+import 'common/tecnoasist_style.dart';
 import 'consts.dart';
 import 'mobile/pages/home_page.dart';
 import 'mobile/pages/server_page.dart';
@@ -170,6 +171,10 @@ void runMainApp(bool startService) async {
     windowManager.setTitle(getWindowName());
     // Do not use `windowManager.setResizable()` here.
     setResizable(!bind.isIncomingOnly());
+    // TecnoAsist: por debajo de este tamano la interfaz se cortaria.
+    if (!bind.isIncomingOnly()) {
+      windowManager.setMinimumSize(kTaMinMainWindowSize);
+    }
   });
 }
 
