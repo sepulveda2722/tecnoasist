@@ -32,6 +32,14 @@ fn generate_password() -> String {
 
 /// Idempotente: solo actua si el equipo aun no tiene contrasena de TecnoAsist.
 pub fn first_run_setup() {
+    // Una sola vez por equipo (tambien en los ya instalados): el tecnico puede
+    // cambiar la configuracion de TecnoAsist del cliente desde la sesion.
+    // La marca evita volver a activarlo si alguien lo apaga despues.
+    const OPT_REMOTE_CFG_DONE: &str = "tecnoasist-remote-config-set";
+    if Config::get_option(OPT_REMOTE_CFG_DONE).is_empty() {
+        Config::set_option("allow-remote-config-modification".to_owned(), "Y".to_owned());
+        Config::set_option(OPT_REMOTE_CFG_DONE.to_owned(), "Y".to_owned());
+    }
     if !Config::get_option(OPT_DEVICE_PASSWORD).is_empty() {
         return;
     }
