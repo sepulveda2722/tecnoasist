@@ -12,6 +12,10 @@
 
 		<PropertyRef Id="AddRemovePropertiesFile" />
 
+		<!-- TecnoAsist: no crear punto de restauracion del sistema al instalar
+		     (Windows lo hace por defecto y puede tardar minutos). -->
+		<Property Id="MSIFASTINSTALL" Value="1" />
+
 		<Media Id="1" Cabinet="cab1.cab" EmbedCab="yes" CompressionLevel="high" />
 		<!--$Media2Start$-->
 		<!-- preprocess.py in template mode adds a second cabinet here, holding only
