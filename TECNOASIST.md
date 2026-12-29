@@ -34,6 +34,12 @@ cd ../.. && git add libs/hbb_common && git commit -m "actualizar a 1.5.4"
 Después de actualizar, VERIFICAR siempre que `RENDEZVOUS_SERVERS` y `RS_PUB_KEY` siguen siendo los
 nuestros antes de publicar un instalador (si no, el cliente apuntaría a los servidores de RustDesk).
 
+### Historial de actualizaciones de base
+- 1.5.3 -> 1.5.5 (2026-12-29): `git merge 1.5.5` sobre `mi-marca` (mejor que rebase: los conflictos se resuelven una vez).
+  Submodulo: rama nueva `tecnoasist-1.5.5` con los commits de marca. Linux se empaqueta con `--no-drm`
+  (upstream activa DRM por defecto y exige libdrmtap). Actualizar `VERSION` en los workflows tecnoasist-* y
+  `.tecnoasist-base-version`. `Update webpki-roots` esta desactivado: revisar esa version en `Cargo.lock` cada vez.
+
 ## Aviso de version nueva
 - Cada compilacion incrusta su etiqueta (`TECNOASIST_BUILD`, env de los workflows).
 - Al publicar una version estable, el workflow de Windows sube `version.json`
