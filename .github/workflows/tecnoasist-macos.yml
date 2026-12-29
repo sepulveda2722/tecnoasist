@@ -12,13 +12,18 @@ on:
     tags:
       - "*-tecnoasist.*"
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Etiqueta ya publicada a la que le falta Mac (ej. 1.5.5-tecnoasist.23). Vacio = solo compilar."
+        required: false
+        default: ""
 
 permissions:
   contents: read
 
 env:
   # Etiqueta incrustada en la app para el aviso de version nueva (src/tecnoasist.rs)
-  TECNOASIST_BUILD: ${{ github.ref_name }}
+  TECNOASIST_BUILD: ${{ inputs.version || github.ref_name }}
   MAC_RUST_VERSION: "1.81"
   FLUTTER_VERSION: "3.24.5"
   FLUTTER_MACOS_ARM_VERSION: "3.44.9"
@@ -63,7 +68,16 @@ jobs:
 
       - name: Install build runtime
         run: |
-          brew install llvm create-dmg
+          if [ "${{ matrix.job.arch }}" = intel ]; then
+            # Homebrew ya no trae llvm precompilado para Intel: "brew install llvm" lo
+            # compila desde cero y tarda horas. Se usa el llvm@18 que trae la maquina.
+            L="$(brew --prefix llvm@18)/lib"
+            test -f "$L/libclang.dylib" || { echo "::error::la maquina ya no trae llvm@18"; exit 1; }
+            echo "LIBCLANG_PATH=$L" >> "$GITHUB_ENV"
+            brew install create-dmg
+          else
+            brew install llvm create-dmg
+          fi
           if ! command -v pkg-config &>/dev/null; then brew install pkg-config; fi
 
       - name: Install NASM 2.16
@@ -160,7 +174,7 @@ jobs:
           mkdir -p SignOutput
           create-dmg --volname "TecnoAsist" --icon "TecnoAsist.app" 200 190 --hide-extension "TecnoAsist.app" \
             --window-size 800 400 --app-drop-link 600 185 \
-            SignOutput/tecnoasist-${{ github.ref_name }}-mac-${{ matrix.job.arch }}.dmg \
+            SignOutput/tecnoasist-${TECNOASIST_BUILD}-mac-${{ matrix.job.arch }}.dmg \
             ./flutter/build/macos/Build/Products/Release/TecnoAsist.app
           cd SignOutput && shasum -a 256 *.dmg | tee SHA256SUMS-mac-${{ matrix.job.arch }}.txt
 
@@ -174,7 +188,7 @@ jobs:
   publicar:
     name: Publicar en descargas.tecnopccs.com
     needs: build-macos
-    if: always() && github.ref_type == 'tag' && needs.build-macos.result != 'cancelled'
+    if: always() && (github.ref_type == 'tag' || inputs.version != '') && needs.build-macos.result != 'cancelled'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
@@ -189,9 +203,10 @@ jobs:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-          V: ${{ github.ref_name }}
+          V: ${{ inputs.version || github.ref_name }}
         run: |
           set -euo pipefail
+          [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+-tecnoasist\.[0-9]+(-test)?$ ]] || { echo "::error::version invalida"; exit 1; }
           cd SignOutput
           ls -l
           compgen -G "*.dmg" > /dev/null || { echo "::error::no hay dmg para publicar"; exit 1; }
